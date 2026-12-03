@@ -37,14 +37,17 @@ p{margin:0;color:#b9c0d0;max-width:420px;line-height:1.5}
 <script>
 var APP = 'https://script.google.com/macros/s/AKfycby-MpCfm4_mkHpHLR4Qf9n06XxWomD49IegDMmZ_qxEbKebDYg3B4kAuzxf9VWbVaXY/exec';
 document.getElementById('open').href = APP;
-var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-if (standalone) {
-  // Opened from the installed app icon: go straight to THO Office.
+var standalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches || window.matchMedia('(display-mode: minimal-ui)').matches || window.navigator.standalone === true;
+var installPage = /install/i.test(location.search + location.hash);
+if (!installPage) {
+  // Always go straight to THO Office (the live app – every update shows at once).
+  // The install screen is only shown at .../tho-office/?install
   document.getElementById('msg').textContent = 'Opening THO Office…';
+  document.getElementById('open').style.display = 'none';
   location.replace(APP);
 }
 var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua), steps = document.getElementById('steps');
-if (ios && !standalone) {
+if (ios && !standalone && installPage) {
   steps.innerHTML = 'On iPhone: tap <b>Share</b> (square with arrow) → <b>Add to Home Screen</b> → <b>Add</b>.';
   steps.style.display = 'block';
 }

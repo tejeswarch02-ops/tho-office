@@ -13,39 +13,53 @@
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-html,body{margin:0;height:100%;background:#141823;font-family:system-ui,sans-serif}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f4f5f8}
-#help{position:fixed;right:10px;bottom:10px;z-index:2;display:none;gap:8px;align-items:center;background:#141823;color:#fff;padding:8px 10px;border-radius:10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-#help a{color:#f2a93b;font-weight:700;text-decoration:none}
-#help button{background:none;border:0;color:#b9c0d0;font-size:16px;cursor:pointer}
-#install{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:none;background:#f2a93b;color:#141823;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+html,body{margin:0;min-height:100%;background:#141823;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;box-sizing:border-box;text-align:center}
+img{width:120px;height:120px;border-radius:28px}
+h1{margin:0;font-size:28px}
+p{margin:0;color:#b9c0d0;max-width:420px;line-height:1.5}
+.btn{display:inline-block;min-width:240px;padding:14px 22px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer}
+.primary{background:#f2a93b;color:#141823}
+.ghost{background:transparent;color:#fff;border:1px solid #4a5163}
+#steps{font-size:14px;color:#b9c0d0;max-width:420px;text-align:left;background:#1d2230;border-radius:12px;padding:14px 16px;display:none}
+#steps b{color:#fff}
 </style>
 </head>
 <body>
-<iframe id="app" title="THO Chrášťany" allow="clipboard-write"></iframe>
-<div id="help">Blank screen? <a id="open" target="_self">Open THO Office</a><button id="x" aria-label="Close">✕</button></div>
-<button id="install">Install THO app</button>
+<main>
+  <img src="icon-512.png" alt="">
+  <h1>THO Chrášťany</h1>
+  <p id="msg">Install the app on this device, then open it from your desktop, Start menu or home screen.</p>
+  <button class="btn primary" id="install" hidden>Install THO app</button>
+  <a class="btn ghost" id="open" href="#">Open THO Office</a>
+  <div id="steps"></div>
+</main>
 <script>
 var APP = 'https://script.google.com/macros/s/AKfycby-MpCfm4_mkHpHLR4Qf9n06XxWomD49IegDMmZ_qxEbKebDYg3B4kAuzxf9VWbVaXY/exec';
-var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
 document.getElementById('open').href = APP;
-document.getElementById('x').onclick = function () { document.getElementById('help').style.display = 'none'; };
-if (ios) {
-  // Safari blocks the Google sign-in inside a frame, so on iPhone the app opens directly.
+var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (standalone) {
+  // Opened from the installed app icon: go straight to THO Office.
+  document.getElementById('msg').textContent = 'Opening THO Office…';
   location.replace(APP);
-} else {
-  document.getElementById('app').src = APP;
-  setTimeout(function () { document.getElementById('help').style.display = 'flex'; }, 8000);
+}
+var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua), steps = document.getElementById('steps');
+if (ios && !standalone) {
+  steps.innerHTML = 'On iPhone: tap <b>Share</b> (square with arrow) → <b>Add to Home Screen</b> → <b>Add</b>.';
+  steps.style.display = 'block';
 }
 var deferred;
 window.addEventListener('beforeinstallprompt', function (e) {
   e.preventDefault(); deferred = e;
-  document.getElementById('install').style.display = 'block';
+  document.getElementById('install').hidden = false;
 });
 document.getElementById('install').onclick = function () {
   if (!deferred) return; deferred.prompt();
-  deferred.userChoice.finally(function () { document.getElementById('install').style.display = 'none'; deferred = null; });
+  deferred.userChoice.finally(function () { document.getElementById('install').hidden = true; deferred = null; });
 };
+window.addEventListener('appinstalled', function () {
+  document.getElementById('msg').textContent = 'Installed. Open THO from your desktop, Start menu or home screen.';
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>

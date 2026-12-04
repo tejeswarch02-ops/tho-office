@@ -1,11 +1,10 @@
 /* THO Office – bridge between the app page on GitHub and the THO Office Apps Script.
    Replaces google.script.run: each call goes to the Apps Script API (scripts.run) with your Google sign-in.
-   Only tejeswarch02@gmail.com can run the script (API deployment "Only myself"). */
+   Only the owner's Google account can run the script (API deployment "Only myself"). */
 (function () {
   var CFG = {
     scriptId: 'AKfycbyZjOMb09d2OOGgJtumqUVPoyPU7v9WB7L6MZBaCtyU62FRpTACbVjqlvhXoEH3Q0Sb', // API Executable deployment
     clientId: '294118210766-jfqr9ck2p1ur45c5kt1mf3eiao6g96kf.apps.googleusercontent.com',
-    hint: 'tejeswarch02@gmail.com',
     scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/documents',
       'https://www.googleapis.com/auth/script.scriptapp', 'https://www.googleapis.com/auth/script.container.ui'].join(' ')
   };
@@ -15,9 +14,9 @@
   function save(t) { tok = t; try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
   function L() { var l = 'en'; try { l = (window.S && S.lang) || localStorage.getItem('tho.lang') || 'en'; } catch (e) {} return l; }
   var TXT = {
-    en: ['Sign in to THO Office', 'Your Google account opens your private THO sheets. Only tejeswarch02@gmail.com has access.', 'Sign in with Google', 'Signing in…', 'Sign-in was cancelled or blocked – try again.'],
-    cs: ['Přihlásit se do THO Office', 'Váš účet Google otevře vaše soukromé tabulky THO. Přístup má jen tejeswarch02@gmail.com.', 'Přihlásit přes Google', 'Přihlašování…', 'Přihlášení bylo zrušeno nebo zablokováno – zkuste znovu.'],
-    uk: ['Увійти в THO Office', 'Ваш акаунт Google відкриває ваші приватні таблиці THO. Доступ має лише tejeswarch02@gmail.com.', 'Увійти через Google', 'Вхід…', 'Вхід скасовано або заблоковано – спробуйте ще раз.']
+    en: ['Sign in to THO Office', 'Your Google account opens your private THO sheets. Only the owner account has access.', 'Sign in with Google', 'Signing in…', 'Sign-in was cancelled or blocked – try again.'],
+    cs: ['Přihlásit se do THO Office', 'Váš účet Google otevře vaše soukromé tabulky THO. Přístup má jen účet vlastníka.', 'Přihlásit přes Google', 'Přihlašování…', 'Přihlášení bylo zrušeno nebo zablokováno – zkuste znovu.'],
+    uk: ['Увійти в THO Office', 'Ваш акаунт Google відкриває ваші приватні таблиці THO. Доступ має лише акаунт власника.', 'Увійти через Google', 'Вхід…', 'Вхід скасовано або заблоковано – спробуйте ще раз.']
   };
   function tx(i) { return (TXT[L()] || TXT.en)[i]; }
   function gis(cb) {
@@ -26,7 +25,7 @@
   }
   function getClient() {
     if (!client) client = google.accounts.oauth2.initTokenClient({
-      client_id: CFG.clientId, scope: CFG.scopes, hint: CFG.hint, prompt: '',
+      client_id: CFG.clientId, scope: CFG.scopes, prompt: '',
       callback: function (r) {
         asking = false;
         if (r && r.access_token) {

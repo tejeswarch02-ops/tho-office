@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'cz.tho.office'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'cz.tho.office'
+        minSdk 21
+        targetSdk 34
+        versionCode runNo
+        versionName "1.${runNo}"
+    }
+    signingConfigs {
+        release {
+            storeFile file('../tho-release.jks')
+            storePassword System.getenv('THO_KEYSTORE_PASSWORD')
+            keyAlias 'tho'
+            keyPassword System.getenv('THO_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

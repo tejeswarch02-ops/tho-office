@@ -82,6 +82,19 @@
       });
     });
   }
+  // Shows the real error and keeps it on screen (the normal pop-up disappears after 2 seconds)
+  function thoErr(e) {
+    try {
+      var b = document.getElementById('thoErr');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'thoErr';
+        b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:10001;background:#7a1f1f;color:#fff;padding:10px 44px 10px 14px;font:13px/1.4 Inter,system-ui,sans-serif;word-break:break-word';
+        b.innerHTML = '<div id="thoErrT"></div><button onclick="this.parentNode.remove()" style="position:absolute;right:8px;top:6px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer" aria-label="Close">\u00d7</button>';
+        document.body.appendChild(b);
+      }
+      document.getElementById('thoErrT').textContent = '\u26a0 ' + ((e && e.message) || e) + '  [deployment ...' + CFG.scriptId.slice(-8) + ']';
+    } catch (x) {}
+  }
   function runner(ok, fail, user) {
     return new Proxy({}, {
       get: function (_, name) {
@@ -91,7 +104,7 @@
         return function () {
           var args = [].slice.call(arguments);
           call(String(name), args).then(function (r) { if (ok) ok(r, user); },
-            function (e) { if (fail) fail(e, user); else console.error(e); });
+            function (e) { thoErr(e); if (fail) fail(e, user); else console.error(e); });
         };
       }
     });

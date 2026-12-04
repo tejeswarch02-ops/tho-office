@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">THO Office</string>
+    <string name="launchUrl">https://tejeswarch02-ops.github.io/tho-office/</string>
+    <string name="assetStatements" translatable="false">
+        [{ \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+           \"target\": { \"namespace\": \"web\", \"site\": \"https://tejeswarch02-ops.github.io\" } }]
+    </string>
+</resources>

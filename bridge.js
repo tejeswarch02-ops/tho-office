@@ -3,7 +3,7 @@
    Only the owner's Google account can run the script (API deployment "Only myself"). */
 (function () {
   var CFG = {
-    scriptId: 'AKfycbzV2SHoS6AiyHxgFIENOB_3GrW57ZI-6a9S5T9WRKUJRFHWmRlT4x_6AV80X12R6usD', // API Executable deployment
+    scriptId: 'AKfycbziKDwxbJkxIR88HlAAQ_nUHrZcxLFQaswK6SgTckMDJRx78M_zukBglK2iasodF978', // API Executable deployment
     clientId: '294118210766-jfqr9ck2p1ur45c5kt1mf3eiao6g96kf.apps.googleusercontent.com',
     scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/documents',
       'https://www.googleapis.com/auth/script.scriptapp', 'https://www.googleapis.com/auth/script.container.ui'].join(' ')

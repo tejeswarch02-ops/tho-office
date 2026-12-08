@@ -282,9 +282,9 @@ function homeHtml(){
   var d = new Date().toLocaleDateString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   return '<div class="home"><div style="text-align:center"><h1 style="font-size:40px">'+t('hello')+'</h1><p class="lead">'+esc(d)+' · '+t('where')+'</p></div>'+
    '<div class="tiles">'+
-   '<button class="tile" onclick="go(\'shifts\')"><div class="pic"><img src="'+WH_IMG+'" alt=""></div><div class="t"><b>'+ict('warehouse')+'</b><span class="muted">'+WH_PAGES.map(ict).join(' · ')+'</span></div></button>'+
-   '<button class="tile" onclick="go(\'people\')"><div class="pic"><img src="'+OF_IMG+'" alt=""></div><div class="t"><b>'+ict('office')+'</b><span class="muted">'+OF_PAGES.map(ict).join(' · ')+'</span></div></button>'+
    '<button class="tile" onclick="go(\'rohlik\')"><div class="pic"><img src="'+WH_IMG+'" alt=""></div><div class="t"><b>'+ict('rohlik')+'</b><span class="muted">'+ic('giriton')+'Giriton · rohlik.giriton.cz</span></div></button>'+
+   '<button class="tile" onclick="go(\'people\')"><div class="pic"><img src="'+OF_IMG+'" alt=""></div><div class="t"><b>'+ict('office')+'</b><span class="muted">'+OF_PAGES.map(ict).join(' · ')+'</span></div></button>'+
+   '<button class="tile" onclick="go(\'shifts\')"><div class="pic"><img src="'+WH_IMG+'" alt=""></div><div class="t"><b>'+ict('warehouse')+'</b><span class="muted">'+WH_PAGES.map(ict).join(' · ')+'</span></div></button>'+
    '</div></div>';
 }
 /* ---------- Rohlík (Giriton) – the site blocks being shown inside other pages, so it opens in its own window ---------- */

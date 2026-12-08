@@ -1173,13 +1173,14 @@ function odEdit(){
     omDocBox('od',o.contract,omDocsOf(o))+
     '<label>'+t('odDob')+'<input type="date" id="od_dob" value="'+esc(/^\d{4}-/.test(o.dob)?o.dob:'')+'"></label>'+
     '<label>'+t('odVisa')+'<input type="date" id="od_visa" value="'+esc(/^\d{4}-/.test(o.visa)?o.visa:'')+'"></label>'+
+    '<label>'+fxT('cend')+'<input type="date" id="od_cend" value="'+esc(/^\d{4}-/.test(o.cend||'')?o.cend:'')+'"></label>'+
     '<label>'+t('odPhone')+'<input id="od_phone" value="'+esc(o.phone)+'"></label>'+
     '<label>'+t('odAcc')+'<input id="od_acc" value="'+esc(o.acc)+'" placeholder="number/bank code"></label>'+
     '<label style="grid-column:1/-1">'+t('odNote')+'<input id="od_note" value="'+esc(o.note)+'"></label>'+
     '<div style="grid-column:1/-1;display:flex;gap:8px"><button class="btn dark" onclick="odSave()"'+(S.ofBusy?' disabled':'')+'>'+t('save')+'</button><button class="btn" onclick="render()">'+t('cancel')+'</button></div></form></div>';
 }
-function odSave(){ var f={contract:ofV('od_contract'),gender:ofV('od_gender'),docs:ofV('od_docs'),in1c:ofV('od_1c'),accom:ofV('od_accom'),dob:ofV('od_dob'),visa:ofV('od_visa'),phone:ofV('od_phone'),acc:ofV('od_acc'),note:ofV('od_note'),d1c:omBoxTxt('od')};
-  var o=ofOffice(S.od.sel); if(o){ if(!f.dob&&o.dob&&!/^\d{4}-/.test(o.dob)) delete f.dob; if(!f.visa&&o.visa&&!/^\d{4}-/.test(o.visa)) delete f.visa; }
+function odSave(){ var f={contract:ofV('od_contract'),gender:ofV('od_gender'),docs:ofV('od_docs'),in1c:ofV('od_1c'),accom:ofV('od_accom'),dob:ofV('od_dob'),visa:ofV('od_visa'),phone:ofV('od_phone'),acc:ofV('od_acc'),note:ofV('od_note'),d1c:omBoxTxt('od'),cend:ofV('od_cend')};
+  var o=ofOffice(S.od.sel); if(o){ if(!f.dob&&o.dob&&!/^\d{4}-/.test(o.dob)) delete f.dob; if(!f.visa&&o.visa&&!/^\d{4}-/.test(o.visa)) delete f.visa; if(!f.cend&&o.cend&&!/^\d{4}-/.test(o.cend)) delete f.cend; }
   ofRun('saveOfficeDetails',[S.od.sel,f],function(){ toast(t('saved')); }); }
 
 /* ----- Advances ----- */
@@ -1640,6 +1641,311 @@ function appUpd(url){ if(document.getElementById('appUpd')) return; var L=APP_UP
   document.body.appendChild(d); }
 appCheck(); setInterval(appCheck, 3*60*1000);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) appCheck(); });
+/* ===== Extras 8.12.2026: Christmas/New Year look, birthdays, weather, milestones, contract end, quick search ===== */
+var FX_TX={
+ en:{cend:'Contract ends',cendH:'Contracts ending',cendGone:'ended',cendIn:'ends in {n} d',cendToday:'ends today',open:'Office details',
+  bdH:'Birthdays',bdToday:'today',bdTom:'tomorrow',bdIn:'in {n} days',bdTurns:'turns {n}',bdCopy:'Copy wish',
+  msH:'Milestones this week',msReached:'reached {h} h',msRate:'new pay rate',
+  wxH:'Weather in Chrášťany',wxNow:'now',wxToday:'Today',wxTom:'Tomorrow',wxSnow:'Snow',wxIce:'Ice / freezing rain',wxFrost:'Hard frost',wxHeat:'Heat',wxStorm:'Storm',wxWind:'Strong wind',wxFog:'Fog',
+  srch:'Search',srchPh:'Name or working number…',srchNone:'Nobody found.',srchPerson:'Person',srchDetails:'Details',srchData:'Data',srchLocker:'Locker',srchGone:'terminated',srchHint:'Ctrl+K',
+  snowOn:'Snow on – click to turn off',snowOff:'Snow off – click to turn on',copied:'Copied'},
+ cs:{cend:'Konec smlouvy',cendH:'Končící smlouvy',cendGone:'skončila',cendIn:'končí za {n} d',cendToday:'končí dnes',open:'Údaje kanceláře',
+  bdH:'Narozeniny',bdToday:'dnes',bdTom:'zítra',bdIn:'za {n} dní',bdTurns:'{n} let',bdCopy:'Kopírovat přání',
+  msH:'Milníky tento týden',msReached:'dosáhl(a) {h} h',msRate:'nová sazba',
+  wxH:'Počasí v Chrášťanech',wxNow:'teď',wxToday:'Dnes',wxTom:'Zítra',wxSnow:'Sníh',wxIce:'Náledí / mrznoucí déšť',wxFrost:'Silný mráz',wxHeat:'Vedro',wxStorm:'Bouřky',wxWind:'Silný vítr',wxFog:'Mlha',
+  srch:'Hledat',srchPh:'Jméno nebo pracovní číslo…',srchNone:'Nikdo nenalezen.',srchPerson:'Osoba',srchDetails:'Údaje',srchData:'Data',srchLocker:'Skříňka',srchGone:'ukončen',srchHint:'Ctrl+K',
+  snowOn:'Sníh zapnutý – kliknutím vypnete',snowOff:'Sníh vypnutý – kliknutím zapnete',copied:'Zkopírováno'},
+ uk:{cend:'Кінець договору',cendH:'Договори, що закінчуються',cendGone:'закінчився',cendIn:'закінчується через {n} дн.',cendToday:'закінчується сьогодні',open:'Дані офісу',
+  bdH:'Дні народження',bdToday:'сьогодні',bdTom:'завтра',bdIn:'через {n} дн.',bdTurns:'{n} р.',bdCopy:'Копіювати привітання',
+  msH:'Досягнення цього тижня',msReached:'досяг(ла) {h} год',msRate:'нова ставка',
+  wxH:'Погода в Хрaштянах',wxNow:'зараз',wxToday:'Сьогодні',wxTom:'Завтра',wxSnow:'Сніг',wxIce:'Ожеледь / крижаний дощ',wxFrost:'Сильний мороз',wxHeat:'Спека',wxStorm:'Гроза',wxWind:'Сильний вітер',wxFog:'Туман',
+  srch:'Пошук',srchPh:'Ім’я або робочий номер…',srchNone:'Нікого не знайдено.',srchPerson:'Особа',srchDetails:'Дані',srchData:'Дані роботи',srchLocker:'Шафка',srchGone:'звільнений',srchHint:'Ctrl+K',
+  snowOn:'Сніг увімкнено – натисніть, щоб вимкнути',snowOff:'Сніг вимкнено – натисніть, щоб увімкнути',copied:'Скопійовано'}};
+FX_TX.uk.wxH='Погода в Храштянах';
+function fxT(k,n){ var L=FX_TX[S.lang]||FX_TX.en, x=L[k]!==undefined?L[k]:(FX_TX.en[k]||k); return n!==undefined?String(x).replace('{n}',n).replace('{h}',n):x; }
+function fxCopy(txt){ try{ navigator.clipboard.writeText(txt).then(function(){ toast(fxT('copied')); },function(){ fxCopyOld(txt); }); }catch(e){ fxCopyOld(txt); } }
+function fxCopyOld(txt){ var a=document.createElement('textarea'); a.value=txt; document.body.appendChild(a); a.select(); try{ document.execCommand('copy'); toast(fxT('copied')); }catch(e){} a.remove(); }
+function fxNow(){ return new Date(); }
+function fxDayNo(d){ return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000); }
+
+/* ---------- season ---------- */
+function fxSeason(){ var d=fxNow(), m=d.getMonth()+1, day=d.getDate(); return (m===12)||(m===1&&day<=6); }
+function fxSnowOn(){ var v=null; try{ v=localStorage.getItem('tho.snow'); }catch(e){}
+  if(v==='1') return true; if(v==='0') return false;
+  try{ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return false; }catch(e){} return true; }
+function fxToggleSnow(){ var on=!fxSnowOn(); try{ localStorage.setItem('tho.snow',on?'1':'0'); }catch(e){} fxDecor(); renderChrome(); }
+function fxPlural(n,f1,f2,f5){ var a=Math.abs(n)%100, b=a%10; if(a>10&&a<20) return f5; if(b===1) return f1; if(b>=2&&b<=4) return f2; return f5; }
+function fxGreeting(){
+  var d=fxNow(), m=d.getMonth()+1, day=d.getDate(), y=d.getFullYear(), L=S.lang, g='', c='';
+  var to=function(mm,dd,yy){ return fxDayNo(new Date(yy,mm-1,dd))-fxDayNo(d); };
+  if(m===12&&day<=26){
+    g=L==='cs'?'Veselé Vánoce, pane Teja 🎄':L==='uk'?'Веселого Різдва, пане Teja 🎄':'Merry Christmas, Mr. Teja 🎄';
+    var n=to(12,24,y);
+    if(n>0) c=L==='cs'?(fxPlural(n,'Zbývá','Zbývají','Zbývá')+' '+n+' '+fxPlural(n,'den','dny','dní')+' do Štědrého dne 🎁'):L==='uk'?('До Святвечора '+n+' '+fxPlural(n,'день','дні','днів')+' 🎁'):(n+' '+(n===1?'day':'days')+' to Christmas 🎁');
+    else if(n===0) c=L==='cs'?'Dnes je Štědrý den 🎁':L==='uk'?'Сьогодні Святвечір 🎁':'Christmas Eve today 🎁';
+  } else if(m===12&&day<=30){
+    g=L==='cs'?'Krásné svátky, pane Teja ❄️':L==='uk'?'Гарних свят, пане Teja ❄️':'Happy holidays, Mr. Teja ❄️';
+    var k=to(1,1,y+1); c=L==='cs'?('Do Nového roku '+fxPlural(k,'zbývá','zbývají','zbývá')+' '+k+' '+fxPlural(k,'den','dny','dní')+' 🎆'):L==='uk'?('До Нового року '+k+' '+fxPlural(k,'день','дні','днів')+' 🎆'):(k+' '+(k===1?'day':'days')+' to New Year 🎆');
+  } else if(m===12&&day===31){
+    g=L==='cs'?'Šťastného Silvestra, pane Teja 🥂':L==='uk'?'З наступаючим, пане Teja 🥂':'Happy New Year’s Eve, Mr. Teja 🥂';
+  } else if(m===1&&day<=6){
+    g=L==='cs'?('Šťastný nový rok '+y+', pane Teja 🎆'):L==='uk'?('З Новим '+y+' роком, пане Teja 🎆'):('Happy New Year '+y+', Mr. Teja 🎆');
+  }
+  return {g:g,c:c};
+}
+/* snowfall */
+var FXS={on:false,cv:null,fl:[],raf:0,last:0};
+function fxSnowStart(){
+  if(FXS.on) return; FXS.on=true;
+  var cv=FXS.cv=document.createElement('canvas'); cv.id='fxSnow';
+  cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40';
+  document.body.appendChild(cv);
+  var size=function(){ var r=window.devicePixelRatio||1; cv.width=innerWidth*r; cv.height=innerHeight*r; cv.getContext('2d').setTransform(r,0,0,r,0,0); };
+  size(); window.addEventListener('resize',size); FXS.size=size;
+  var n=Math.min(90,Math.round(innerWidth*innerHeight/16000));
+  FXS.fl=[]; for(var i=0;i<n;i++) FXS.fl.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.6,s:.35+Math.random()*.9,w:Math.random()*6.28,o:.45+Math.random()*.5});
+  var loop=function(t){
+    if(!FXS.on) return; FXS.raf=requestAnimationFrame(loop);
+    if(document.hidden) return; var dt=Math.min(50,t-(FXS.last||t)); FXS.last=t;
+    var c=cv.getContext('2d'); c.clearRect(0,0,innerWidth,innerHeight);
+    var dark=document.body.classList.contains('dark');
+    FXS.fl.forEach(function(f){ f.y+=f.s*dt/16; f.w+=.012*dt/16; f.x+=Math.sin(f.w)*.35;
+      if(f.y>innerHeight+5){ f.y=-5; f.x=Math.random()*innerWidth; } if(f.x>innerWidth+5) f.x=-5; if(f.x<-5) f.x=innerWidth+5;
+      c.beginPath(); c.arc(f.x,f.y,f.r,0,6.283); c.fillStyle=dark?'rgba(255,255,255,'+f.o+')':'rgba(160,190,225,'+f.o+')'; c.fill(); });
+  };
+  FXS.raf=requestAnimationFrame(loop);
+}
+function fxSnowStop(){ FXS.on=false; cancelAnimationFrame(FXS.raf); if(FXS.cv){ FXS.cv.remove(); FXS.cv=null; } if(FXS.size) window.removeEventListener('resize',FXS.size); }
+/* fairy lights under the top bar */
+function fxLights(on){
+  var hd=document.querySelector('header'); if(!hd) return; var el=document.getElementById('fxLights');
+  if(!on){ if(el) el.remove(); return; }
+  if(el) return;
+  if(getComputedStyle(hd).position==='static') hd.style.position='relative';
+  el=document.createElement('div'); el.id='fxLights'; el.setAttribute('aria-hidden','true');
+  var cols=['#ff4d4d','#ffd84d','#4dd2ff','#5dff7a','#ff8af0'], h='';
+  for(var i=0;i<60;i++) h+='<i style="background:'+cols[i%5]+';animation-delay:'+((i%5)*0.3)+'s;color:'+cols[i%5]+'"></i>';
+  el.innerHTML=h; hd.appendChild(el);
+}
+/* Santa's sleigh – drawn here, not a picture from anywhere */
+var FX_SANTA='<svg width="300" height="80" viewBox="0 0 300 80" xmlns="http://www.w3.org/2000/svg">'+
+ '<g stroke="#5a3a1a" stroke-width="2" fill="none"><path d="M118 52 Q150 40 178 46"/><path d="M60 52 Q88 42 118 50"/></g>'+
+ ['0','58'].map(function(x){ return '<g transform="translate('+x+',0)">'+
+  '<ellipse cx="30" cy="50" rx="17" ry="8" fill="#8b5a2b"/><rect x="18" y="54" width="3" height="12" fill="#6b4220"/><rect x="38" y="54" width="3" height="12" fill="#6b4220"/>'+
+  '<rect x="24" y="55" width="3" height="10" fill="#6b4220"/><rect x="33" y="55" width="3" height="10" fill="#6b4220"/>'+
+  '<ellipse cx="49" cy="41" rx="6" ry="5" fill="#8b5a2b"/><rect x="44" y="42" width="5" height="9" fill="#8b5a2b" transform="rotate(25 46 46)"/>'+
+  '<path d="M49 36 l-3 -8 M47 31 l-4 -2 M51 36 l3 -8 M53 31 l4 -2" stroke="#d9b38c" stroke-width="2"/>'+
+  '<circle cx="55" cy="42" r="2" fill="'+(x==='0'?'#ff3030':'#3a2210')+'"/><circle cx="51" cy="39" r="1" fill="#111"/></g>'; }).join('')+
+ '<g transform="translate(176,0)">'+
+  '<path d="M8 46 Q10 70 40 66 L92 66 Q104 66 108 56 L112 40 L60 40 L60 50 L22 50 Q14 50 8 46 Z" fill="#c8102e"/>'+
+  '<path d="M2 72 L100 72 Q114 72 116 62" stroke="#f2c14e" stroke-width="3" fill="none"/>'+
+  '<rect x="64" y="20" width="26" height="22" rx="8" fill="#d42020"/><rect x="62" y="38" width="30" height="5" fill="#222"/>'+
+  '<circle cx="77" cy="14" r="8" fill="#f6d2b8"/><path d="M69 15 Q77 30 85 15 Z" fill="#fff"/>'+
+  '<path d="M69 10 Q77 -2 90 6 L84 10 Z" fill="#d42020"/><circle cx="91" cy="6" r="3" fill="#fff"/><rect x="68" y="8" width="18" height="4" rx="2" fill="#fff"/>'+
+  '<rect x="94" y="22" width="16" height="18" rx="3" fill="#2f8f3a"/><rect x="100" y="22" width="4" height="18" fill="#f2c14e"/></g></svg>';
+var FXSA={t:0};
+function fxSanta(){
+  if(!FXS.on||document.hidden||document.getElementById('fxSanta')) return;
+  var d=document.createElement('div'); d.id='fxSanta'; d.setAttribute('aria-hidden','true'); d.innerHTML=FX_SANTA;
+  var rtl=Math.random()<0.5, top=60+Math.round(Math.random()*60);
+  d.style.cssText='position:fixed;top:'+top+'px;left:0;pointer-events:none;z-index:41;will-change:transform;'+(rtl?'':'');
+  document.body.appendChild(d);
+  var w=innerWidth, start=null, dur=Math.max(9000,w*9);
+  var step=function(t){ if(!start) start=t; var p=(t-start)/dur; if(p>=1||!FXS.on){ d.remove(); return; }
+    var x=rtl? (w+20-(w+340)*p) : (-320+(w+340)*p), y=Math.sin(p*12)*6;
+    d.style.transform='translate('+x+'px,'+y+'px)'+(rtl?'':' scaleX(-1)'); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/* fireworks (31 Dec – 1 Jan, once when the app opens) */
+function fxFireworks(){
+  var cv=document.createElement('canvas'); cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:42';
+  document.body.appendChild(cv); var r=window.devicePixelRatio||1; cv.width=innerWidth*r; cv.height=innerHeight*r;
+  var c=cv.getContext('2d'); c.setTransform(r,0,0,r,0,0);
+  var P=[], cols=['#ff5252','#ffd740','#69f0ae','#40c4ff','#e040fb','#ffffff'], t0=performance.now(), nextB=0;
+  var burst=function(){ var x=innerWidth*(.15+Math.random()*.7), y=innerHeight*(.12+Math.random()*.35), col=cols[Math.floor(Math.random()*cols.length)];
+    for(var i=0;i<70;i++){ var a=Math.random()*6.283, s=1.5+Math.random()*3.5; P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,c:col}); } };
+  var loop=function(t){ var e=t-t0; if(e>5500&&!P.length){ cv.remove(); return; }
+    if(e<4500&&t>nextB){ burst(); nextB=t+450+Math.random()*350; }
+    c.clearRect(0,0,innerWidth,innerHeight);
+    P=P.filter(function(p){ p.x+=p.vx; p.y+=p.vy; p.vy+=.05; p.vx*=.985; p.vy*=.985; p.l-=.012; if(p.l<=0) return false;
+      c.globalAlpha=p.l; c.beginPath(); c.arc(p.x,p.y,2.2,0,6.283); c.fillStyle=p.c; c.fill(); return true; });
+    c.globalAlpha=1; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+/* confetti (pay-rate milestone) */
+function fxConfetti(){
+  var cv=document.createElement('canvas'); cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:42';
+  document.body.appendChild(cv); var r=window.devicePixelRatio||1; cv.width=innerWidth*r; cv.height=innerHeight*r;
+  var c=cv.getContext('2d'), t0=performance.now(); c.setTransform(r,0,0,r,0,0);
+  var cols=['#f7b733','#fc4a1a','#4abdac','#7b5cff','#2ecc71','#ff6fb5'], P=[];
+  for(var i=0;i<140;i++) P.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.35,vx:(Math.random()-.5)*12,vy:-4-Math.random()*8,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[i%6],w:6+Math.random()*5});
+  var loop=function(t){ if(t-t0>3800){ cv.remove(); return; } c.clearRect(0,0,innerWidth,innerHeight);
+    P.forEach(function(p){ p.x+=p.vx; p.y+=p.vy; p.vy+=.25; p.vx*=.99; p.a+=p.va; c.save(); c.translate(p.x,p.y); c.rotate(p.a); c.fillStyle=p.c; c.fillRect(-p.w/2,-p.w/4,p.w,p.w/2); c.restore(); });
+    requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+function fxDecor(){
+  var on=fxSeason()&&fxSnowOn();
+  if(on){ fxSnowStart(); fxLights(true); } else { fxSnowStop(); fxLights(false); var s=document.getElementById('fxSanta'); if(s) s.remove(); }
+}
+function fxInit(){
+  var st=document.createElement('style');
+  st.textContent='#fxLights{position:absolute;left:0;right:0;bottom:-7px;height:10px;display:flex;justify-content:space-between;padding:0 6px;pointer-events:none;overflow:hidden;z-index:5}'+
+   '#fxLights i{display:block;width:7px;height:9px;border-radius:50% 50% 45% 45%;animation:fxBlink 1.5s infinite alternate;box-shadow:0 0 6px currentColor}'+
+   '@keyframes fxBlink{0%{opacity:.25}100%{opacity:1}}'+
+   '.hbtn.fxoff{opacity:.45}'+
+   '.fxrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 14px}'+
+   '.fxrow .card{margin:0;padding:12px 16px}.fxrow h3{margin:0 0 6px;font-size:15px}.fxl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0;font-size:14px}'+
+   '.fxchip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#fff4e5;color:#7a4b00;border:1px solid #f5c58a}'+
+   '.fxchip.red{background:#fde8e6;color:#8a1c12;border-color:#f1a7a0}'+
+   '#fxSearch{position:fixed;inset:0;background:rgba(10,14,22,.45);z-index:60;display:flex;justify-content:center;align-items:flex-start;padding-top:70px}'+
+   '#fxSearch .box{width:min(560px,94vw);background:var(--card,#fff);color:inherit;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}'+
+   'body.dark #fxSearch .box{background:#1c2230}'+
+   '#fxSearch input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line,#ddd);padding:14px 16px;font-size:17px;background:transparent;color:inherit;outline:none}'+
+   '#fxSearch .res{max-height:60vh;overflow:auto}#fxSearch .it{padding:10px 16px;border-top:1px solid var(--line,#eee);display:flex;gap:8px;align-items:center;flex-wrap:wrap}'+
+   '#fxSearch .it b{flex:1;min-width:160px}#fxSearch .it .btn{padding:4px 10px;font-size:13px}';
+  document.head.appendChild(st);
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='k'){ e.preventDefault(); fxSearchOpen(); }
+    else if(e.key==='Escape'&&document.getElementById('fxSearch')) fxSearchClose();
+  });
+  fxDecor();
+  setInterval(function(){ if(fxSeason()&&fxSnowOn()) fxSanta(); }, 10*60*1000);
+  setTimeout(function(){ if(fxSeason()&&fxSnowOn()) fxSanta(); }, 25000);
+  var d=fxNow(), m=d.getMonth()+1, day=d.getDate();
+  if((m===12&&day===31)||(m===1&&day===1)){ try{ var k='tho.fw.'+d.getFullYear()+m+day; if(sessionStorage.getItem(k)!=='1'){ sessionStorage.setItem(k,'1'); setTimeout(fxFireworks,1200); } }catch(e){ setTimeout(fxFireworks,1200); } }
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) fxDecor(); });
+}
+
+/* ---------- header buttons: search + snow ---------- */
+var fx_renderChrome=renderChrome;
+renderChrome=function(){
+  fx_renderChrome();
+  var hr=document.querySelector('header .hright'), tb=document.getElementById('themeBtn'); if(!hr||!tb) return;
+  var sb=document.getElementById('fxSearchBtn');
+  if(!sb){ sb=document.createElement('button'); sb.id='fxSearchBtn'; sb.className='hbtn'; sb.onclick=fxSearchOpen; hr.insertBefore(sb,tb); }
+  sb.textContent='🔍 '+fxT('srch'); sb.title=fxT('srch')+' ('+fxT('srchHint')+')';
+  var nb=document.getElementById('fxSnowBtn');
+  if(fxSeason()){
+    if(!nb){ nb=document.createElement('button'); nb.id='fxSnowBtn'; nb.className='hbtn'; nb.onclick=fxToggleSnow; hr.insertBefore(nb,tb); }
+    var on=fxSnowOn(); nb.textContent='❄️'; nb.title=on?fxT('snowOn'):fxT('snowOff'); nb.classList.toggle('fxoff',!on);
+  } else if(nb) nb.remove();
+};
+
+/* ---------- quick search ---------- */
+function fxSearchOpen(){
+  if(document.getElementById('fxSearch')) return;
+  if(!S.of&&!S.fxOfAsked){ S.fxOfAsked=1; loadOffice(); }
+  var w=document.createElement('div'); w.id='fxSearch';
+  w.innerHTML='<div class="box"><input id="fxQ" placeholder="'+esc(fxT('srchPh'))+'" autocomplete="off"><div class="res" id="fxRes"></div></div>';
+  w.addEventListener('mousedown',function(e){ if(e.target===w) fxSearchClose(); });
+  document.body.appendChild(w);
+  var q=document.getElementById('fxQ'); q.addEventListener('input',fxSearchRun); q.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var b=document.querySelector('#fxRes .it .btn'); if(b) b.click(); } });
+  q.focus(); fxSearchRun();
+}
+function fxSearchClose(){ var w=document.getElementById('fxSearch'); if(w) w.remove(); }
+function fxSearchRun(){
+  var box=document.getElementById('fxRes'); if(!box) return;
+  var q=rjNorm(document.getElementById('fxQ').value);
+  if(!q){ box.innerHTML=''; return; }
+  if(!S.of){ box.innerHTML='<div class="it muted">'+t('loading')+'</div>'; setTimeout(fxSearchRun,700); return; }
+  var L=(S.of.people||[]).filter(function(p){ var hay=rjNorm(p.name+' '+p.id+' '+p.th+' '+String(p.th).replace('TH_','')); return q.split(' ').every(function(w){ return hay.indexOf(w)>=0; }); }).slice(0,10);
+  if(!L.length){ box.innerHTML='<div class="it muted">'+fxT('srchNone')+'</div>'; return; }
+  box.innerHTML=L.map(function(p,i){ var gone=!/^active$/i.test(p.status||'');
+    return '<div class="it"><b>'+esc(p.name)+' <span class="muted" style="font-weight:400;font-size:12px">'+esc(p.th)+(p.group?' · '+esc(p.group):'')+(p.term?' · '+fxT('srchGone')+' '+esc(ofD(p.term)):'')+(gone&&!p.term?' · '+esc(p.status):'')+'</span></b>'+
+      '<button class="btn" onclick="fxGo(\'person\','+i+')">👤 '+fxT('srchPerson')+'</button>'+
+      '<button class="btn" onclick="fxGo(\'details\','+i+')">📋 '+fxT('srchDetails')+'</button>'+
+      '<button class="btn" onclick="fxGo(\'data\','+i+')">📊 '+fxT('srchData')+'</button>'+
+      '<button class="btn" onclick="fxGo(\'locker\','+i+')">🔐 '+fxT('srchLocker')+'</button></div>'; }).join('');
+  S.fxHits=L;
+}
+function fxGo(kind,i){
+  var p=(S.fxHits||[])[i]; if(!p) return; fxSearchClose();
+  if(kind==='person'){ S.pp=S.pp||{filter:'All',q:''}; S.pp.sel=p.id; go('people'); setTimeout(function(){ var e=document.querySelector('.card.sel,.sel'); if(e&&e.scrollIntoView) e.scrollIntoView({block:'center'}); },300); }
+  else if(kind==='details'){ S.od=S.od||{f:'',q:''}; S.od.sel=p.th; go('details'); }
+  else if(kind==='data'){ S.dPerson=String(p.id).toLowerCase(); go('data'); }
+  else if(kind==='locker'){ S.lkQ=p.name; go('lockers'); }
+}
+
+/* ---------- Home cards ---------- */
+function fxCendList(){ return ofActive().map(function(p){ var o=ofOffice(p.th)||{}, d=ofDaysTo(o.cend); return d!==null&&d<=30&&d>=-14?{p:p,o:o,d:d}:null; }).filter(Boolean).sort(function(a,b){ return a.d-b.d; }); }
+function fxCendHtml(){
+  var L=fxCendList(); if(!L.length) return '';
+  var red=L.some(function(x){ return x.d<=7; });
+  return '<div class="card" style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;background:'+(red?'#fde8e6':'#fff4e5')+';color:#141823;border-color:'+(red?'#f1a7a0':'#f5c58a')+'">'+
+    '<b>📄 '+fxT('cendH')+':</b><span style="display:flex;gap:10px;flex-wrap:wrap">'+L.slice(0,8).map(function(x){
+      var w=x.d<0?fxT('cendGone')+' '+ofD(x.o.cend):x.d===0?fxT('cendToday'):fxT('cendIn',x.d);
+      return '<a href="#" style="color:inherit" onclick="S.od=S.od||{f:\'\',q:\'\'};S.od.sel=\''+esc(x.p.th)+'\';go(\'details\');return false">'+esc(x.p.name)+' ('+esc(x.o.contract||'?')+') – '+esc(w)+'</a>'; }).join(' · ')+(L.length>8?' …':'')+'</span></div>';
+}
+function fxBdList(){
+  var today=fxNow(), t0=fxDayNo(today), out=[];
+  ofActive().forEach(function(p){ var o=ofOffice(p.th)||{}; if(!/^\d{4}-\d{2}-\d{2}/.test(o.dob||'')) return;
+    var b=o.dob.split('-'), y=today.getFullYear(), nx=new Date(y,+b[1]-1,+b[2]); if(fxDayNo(nx)<t0) nx=new Date(y+1,+b[1]-1,+b[2]);
+    var d=fxDayNo(nx)-t0; if(d<=7) out.push({p:p,d:d,age:nx.getFullYear()-(+b[0])}); });
+  return out.sort(function(a,b){ return a.d-b.d; });
+}
+function fxWish(name){ var first=String(name).trim().split(/\s+/)[0]||name, L='en'; try{ L=localStorage.getItem('tho.msglang')||S.lang; }catch(e){ L=S.lang; }
+  if(L==='cs') return 'Všechno nejlepší k narozeninám, '+first+'! 🎂 Hodně zdraví, štěstí a pohody přeje celý tým THO.';
+  if(L==='uk') return 'З днем народження, '+first+'! 🎂 Міцного здоров’я, щастя та гарного настрою від усієї команди THO.';
+  return 'Happy birthday, '+first+'! 🎂 Wishing you health, happiness and a great year – from the whole THO team.'; }
+function fxBdHtml(){
+  var L=fxBdList(); if(!L.length) return '';
+  S.fxBd=L;
+  return '<div class="card"><h3>🎂 '+fxT('bdH')+'</h3>'+L.map(function(x,i){
+    var w=x.d===0?'<b>'+fxT('bdToday')+'</b>':x.d===1?fxT('bdTom'):fxT('bdIn',x.d);
+    return '<div class="fxl"><span style="flex:1">'+(x.d===0?'🎉 ':'')+esc(x.p.name)+' <span class="muted" style="font-size:12px">· '+fxT('bdTurns',x.age)+'</span></span><span class="fxchip'+(x.d===0?' red':'')+'">'+w+'</span>'+
+      (x.d<=1?'<button class="btn" style="padding:3px 9px;font-size:12px" onclick="fxCopy(fxWish(S.fxBd['+i+'].p.name))">📋 '+fxT('bdCopy')+'</button>':'')+'</div>'; }).join('')+'</div>';
+}
+var FX_BANDS=[[250,'kv'],[1000,'kv+'],[2000,'dv'],[4000,'dv+'],[6000,'dv extra']];
+function fxMsHtml(){
+  if(S.fxMs===undefined){ S.fxMs=null; try{ google.script.run.withSuccessHandler(function(r){ S.fxMs=r||[]; if(S.page==='home') render(); fxMsParty(); }).withFailureHandler(function(){ S.fxMs=[]; }).getMilestones(); }catch(e){ S.fxMs=[]; } }
+  var L=S.fxMs||[]; if(!L.length) return '';
+  return '<div class="card"><h3>🎉 '+fxT('msH')+'</h3>'+L.slice(0,8).map(function(x){
+    var b=FX_BANDS.filter(function(z){ return z[0]===x.mark; })[0];
+    return '<div class="fxl"><span style="flex:1">🏅 '+esc(x.name)+' – '+fxT('msReached',x.mark)+'</span><span class="fxchip">'+fxT('msRate')+(b?' '+esc(b[1]):'')+'</span><span class="muted" style="font-size:12px">'+esc(ofDM(x.date))+'</span></div>'; }).join('')+'</div>';
+}
+function fxMsParty(){ var L=S.fxMs||[]; if(!L.length) return; var seen={}; try{ seen=JSON.parse(localStorage.getItem('tho.msSeen')||'{}'); }catch(e){}
+  var nw=L.filter(function(x){ return !seen[x.th+'|'+x.mark]; }); if(!nw.length) return;
+  nw.forEach(function(x){ seen[x.th+'|'+x.mark]=1; }); try{ localStorage.setItem('tho.msSeen',JSON.stringify(seen)); }catch(e){}
+  if(S.page==='home') setTimeout(fxConfetti,400); }
+/* weather (Open-Meteo, from the browser) */
+function fxWxIcon(c){ if(c===0)return '☀️'; if(c<=2)return '🌤️'; if(c===3)return '☁️'; if(c===45||c===48)return '🌫️'; if(c>=51&&c<=57)return '🌦️'; if(c>=61&&c<=67)return '🌧️'; if(c>=71&&c<=77)return '🌨️'; if(c>=80&&c<=82)return '🌧️'; if(c===85||c===86)return '🌨️'; if(c>=95)return '⛈️'; return '🌡️'; }
+function fxWxLoad(){
+  var now=Date.now(); if(S.fxWx&&(S.fxWx.loading||now-S.fxWx.at<30*60*1000)) return;
+  S.fxWx={loading:true,at:now,d:S.fxWx&&S.fxWx.d};
+  try{ fetch('https://api.open-meteo.com/v1/forecast?latitude=50.045&longitude=14.26&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max,precipitation_sum&timezone=Europe%2FPrague&forecast_days=2')
+    .then(function(r){ return r.json(); }).then(function(j){ S.fxWx={at:Date.now(),d:j}; if(S.page==='home') render(); })
+    .catch(function(){ S.fxWx={at:Date.now(),d:null}; }); }catch(e){ S.fxWx={at:now,d:null}; }
+}
+function fxWxWarn(c,mx,mn,g){ var w=[];
+  if((c>=71&&c<=77)||c===85||c===86) w.push(['❄️ '+fxT('wxSnow'),0]);
+  if(c===56||c===57||c===66||c===67) w.push(['🧊 '+fxT('wxIce'),1]);
+  else if(mn<=0&&mx>=0&&((c>=51&&c<=67)||(c>=80&&c<=82))) w.push(['🧊 '+fxT('wxIce'),1]);
+  if(mn<=-10) w.push(['🥶 '+fxT('wxFrost')+' '+Math.round(mn)+'°',1]);
+  if(mx>=30) w.push(['🥵 '+fxT('wxHeat')+' '+Math.round(mx)+'°',mx>=34?1:0]);
+  if(c>=95) w.push(['⛈️ '+fxT('wxStorm'),1]);
+  if(g>=60) w.push(['💨 '+fxT('wxWind')+' '+Math.round(g)+' km/h',g>=75?1:0]);
+  if(c===45||c===48) w.push(['🌫️ '+fxT('wxFog'),0]);
+  return w; }
+function fxWxHtml(){
+  fxWxLoad(); var j=S.fxWx&&S.fxWx.d; if(!j||!j.daily) return '';
+  var D=j.daily, cur=j.current||{};
+  var day=function(i,lbl){ var w=fxWxWarn(D.weather_code[i],D.temperature_2m_max[i],D.temperature_2m_min[i],D.wind_gusts_10m_max[i]);
+    return '<div class="fxl"><span style="min-width:70px">'+lbl+'</span><span>'+fxWxIcon(D.weather_code[i])+' '+Math.round(D.temperature_2m_min[i])+'° … '+Math.round(D.temperature_2m_max[i])+'°</span>'+
+      w.map(function(x){ return '<span class="fxchip'+(x[1]?' red':'')+'">'+esc(x[0])+'</span>'; }).join('')+'</div>'; };
+  return '<div class="card"><h3>'+fxWxIcon(cur.weather_code)+' '+fxT('wxH')+(cur.temperature_2m!==undefined?' <span class="muted" style="font-weight:400;font-size:13px">· '+fxT('wxNow')+' '+Math.round(cur.temperature_2m)+'°C</span>':'')+'</h3>'+
+    day(0,fxT('wxToday'))+day(1,fxT('wxTom'))+'</div>';
+}
+var fx_homeHtml=homeHtml;
+homeHtml=function(){
+  var h=fx_homeHtml();
+  if(fxSeason()){ var g=fxGreeting(); if(g.g){ h=h.replace('>'+t('hello')+'</h1>','>'+esc(g.g)+'</h1>'+(g.c?'<p style="margin:4px 0 0;font-weight:600">'+esc(g.c)+'</p>':'')); } }
+  var row=S.of?fxBdHtml()+fxMsHtml():'';
+  row+=fxWxHtml();
+  var add=(S.of?fxCendHtml():'')+(row?'<div class="fxrow">'+row+'</div>':'');
+  return add?h.replace('<div class="tiles">',add+'<div class="tiles">'):h;
+};
+fxInit(); render();
 </script>
 </body>
 </html>

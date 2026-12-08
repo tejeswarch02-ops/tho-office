@@ -234,7 +234,7 @@ function toast(m){ var el=document.getElementById('toast'); el.textContent=m; el
 function fail(e){ toast('⚠ ' + (e && e.message ? e.message : e)); }
 function setLang(l){ S.lang=l; try{localStorage.setItem('tho.lang',l);}catch(e){} render(); }
 function toggleTheme(){ S.dark=!S.dark; try{localStorage.setItem('tho.dark',S.dark?'1':'0');}catch(e){} render(); }
-function go(p){ S.page=p; S.editRow=null; S.showExtra=false; render(); if(p==='shifts') loadShifts(); if(p==='plan'||p==='kompexp') loadPlan(); if(p==='data'||p==='efficiency') loadData(); if(p==='lockers') loadLockers(); if(p==='mistakes') loadMistakes(); if(p==='docs') loadDocs(); if(p==='uzaverka') loadUz(); if(p==='rates') loadRates(); if(['people','details','advances','codes','holidays'].indexOf(p)>=0) loadOffice(); window.scrollTo(0,0); }
+function go(p){ S.page=p; S.editRow=null; S.showExtra=false; render(); if(p==='shifts') loadShifts(); if(p==='plan'||p==='kompexp') loadPlan(); if(p==='data'||p==='efficiency') loadData(); if(p==='lockers') loadLockers(); if(p==='mistakes') loadMistakes(); if(p==='docs') loadDocs(); if(p==='uzaverka') loadUz(); if(p==='rates') loadRates(); if(['people','details','advances','codes','holidays','docs'].indexOf(p)>=0) loadOffice(); window.scrollTo(0,0); }
 function refresh(){ if(S.page==='shifts') loadShifts(); else if(S.page==='plan'||S.page==='kompexp') loadPlan(); else if(S.page==='data'||S.page==='efficiency') loadData(); else if(S.page==='lockers') loadLockers(); else if(S.page==='mistakes') loadMistakes(); else if(S.page==='docs') loadDocs(); else if(S.page==='uzaverka'){ S.uzC={}; S.uzN=null; loadUz(); } else if(S.page==='rates') loadRates(); else if(['people','details','advances','codes','holidays'].indexOf(S.page)>=0) loadOffice(); else render(); }
 function area(){ return WH_PAGES.indexOf(S.page)>=0 ? 'warehouse' : OF_PAGES.indexOf(S.page)>=0 ? 'office' : 'home'; }
 
@@ -755,7 +755,8 @@ function loadDocs(){
 function docLines(k){ var d=(S.docs&&S.docs.docs||[]).find(function(x){return x.key===k;}); return d?d:{lines:[]}; }
 function docsHtml(){
   var h='<main><div><h1>'+ict('docs')+'</h1><p class="lead">'+t('docsLead')+'</p></div>';
-  if(!S.docs) return h+'<div class="card soon">'+(S.docsErr?'⚠ '+esc(S.docsErr):t('loading'))+'</div></main>';
+  if(!S.docs) return h+(S.of?omHtml()+ppNewHtml():'')+'<div class="card soon">'+(S.docsErr?'⚠ '+esc(S.docsErr):t('loading'))+'</div></main>';
+  h+=(S.of?omHtml()+ppNewHtml():'<div class="card soon">'+t('loading')+'</div>');
   return h+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+DOCS.map(function(D){
     var d=docLines(D.key), L=d.lines||[];
     var url='https://docs.google.com/document/d/'+D.id+'/edit'+(d.tabId?'?tab='+encodeURIComponent(d.tabId):'');
@@ -880,12 +881,6 @@ function ppHtml(){
   h+=ofTiles([{label:t('ppActive'),value:String(A.length),dark:1},{label:'Komp',value:cnt(function(p){return /komp/i.test(p.group);})},{label:'Exp',value:cnt(function(p){return /exp/i.test(p.group);})},
     {label:t('ppPartFull'),value:cnt(function(p){return p.type==='Part-time';})+' / '+cnt(function(p){return p.type==='Full-time';})},{label:t('ppTraining'),value:cnt(function(p){return p.type==='Training';}),yellow:1},
     {label:t('ppLeaving'),value:cnt(function(p){return !!p.term;}),red:A.some(function(p){return p.term;})}]);
-  h+=omHtml();
-  // new people
-  var nc=A.filter(function(p){ return p.type==='Training'; });
-  h+='<div class="card"><div class="cardh" style="flex-wrap:wrap"><div><h2>'+ict('ppNew')+'</h2><div class="muted" style="font-size:13px">'+t('ppNewLead')+'</div></div><button class="btn dark" style="margin-left:auto" onclick="S.pp.add=!S.pp.add;render()">'+(P.add?t('cancel'):'+ '+t('ppAddNew'))+'</button></div>'+
-    (nc.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+t('number')+'</th><th>Komp / Exp</th><th>'+t('ppType')+'</th><th>'+t('odContract')+'</th></tr>'+nc.map(function(p){ var o=ofOffice(p.th)||{}; return '<tr><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.th)+'</td><td>'+esc(p.group||'–')+'</td><td>'+esc(p.type)+'</td><td>'+esc(o.contract||'–')+'</td></tr>'; }).join('')+'</table></div>':'')+
-    (P.add?ppForm():'')+'</div>';
   // list + side
   var q=(P.q||'').toLowerCase();
   var keep=function(p){ if(P.filter==='Leaving') return !!p.term; if(P.filter==='Training') return p.type==='Training'; if(P.filter==='Komp'||P.filter==='Exp') return p.group.indexOf(P.filter)>=0; return true; };
@@ -958,6 +953,14 @@ function omLang(l){ S.om.lang=l; try{ localStorage.setItem('tho.msglang',l); }ca
 function omCopy(){ var k=S.om.tab, txt=omText(k,omPicked(k,omList(k))); try{ navigator.clipboard.writeText(txt).then(function(){ toast(t('copied')); },function(){ rpCopyOld(txt); }); }catch(e){ rpCopyOld(txt); } }
 function omMark(ids,on){ var k=S.om.tab; if(!ids) ids=omPicked(k,omList(k)).map(function(x){ return x.id; }); if(!ids.length) return; ofRun('markOfficeMsg',[k,ids,on],function(){ ids.forEach(function(id){ delete S.om.pick[k+':'+id]; }); toast(t('saved')); }); }
 function omDoc(th,d){ var o=ofOffice(th); if(!o) return; var r=omDocsOf(o); r[d]=!r[d]; var s=omDocsTxt(r); o.d1c=s; render(); ofRun('saveOfficeDetails',[th,{d1c:s}],function(){ toast(t('saved')); }); }
+function ppNewHtml(){
+  var P=S.pp=S.pp||{filter:'All',q:''}, A=ofActive(), h='';
+  var nc=A.filter(function(p){ return p.type==='Training'; });
+  h+='<div class="card"><div class="cardh" style="flex-wrap:wrap"><div><h2>'+ict('ppNew')+'</h2><div class="muted" style="font-size:13px">'+t('ppNewLead')+'</div></div><button class="btn dark" style="margin-left:auto" onclick="S.pp.add=!S.pp.add;render()">'+(P.add?t('cancel'):'+ '+t('ppAddNew'))+'</button></div>'+
+    (nc.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+t('number')+'</th><th>Komp / Exp</th><th>'+t('ppType')+'</th><th>'+t('odContract')+'</th></tr>'+nc.map(function(p){ var o=ofOffice(p.th)||{}; return '<tr><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.th)+'</td><td>'+esc(p.group||'–')+'</td><td>'+esc(p.type)+'</td><td>'+esc(o.contract||'–')+'</td></tr>'; }).join('')+'</table></div>':'')+
+    (P.add?ppForm():'')+'</div>';
+  return h;
+}
 function ppForm(){
   return '<form class="f" onsubmit="return false">'+
     '<label>'+t('ppWorkNo')+'<input id="np_id" placeholder="TH1_8801_0000@wh1.rohlik.cz"></label>'+
@@ -1022,7 +1025,7 @@ function odHtml(){
     '<input class="inp" id="odQ" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(D.q||'')+'" oninput="S.od.q=this.value;render();var e=document.getElementById(\'odQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>'+
     '<div class="scroll"><table class="dt"><tr><th>'+t('name')+'</th><th>'+t('number')+'</th><th>'+t('odContract')+'</th><th>'+t('odDocsS')+'</th><th>'+t('od1c')+'</th><th>'+t('odDob')+'</th><th>'+t('odPhone')+'</th><th>'+t('odAccS')+'</th><th>'+t('odVisa')+'</th><th>'+t('odGender')+'</th><th>'+t('odAccomS')+'</th></tr>'+rows+'</table></div>'+
     '<div class="muted" style="font-size:12px;padding:10px 16px;display:flex;gap:16px;flex-wrap:wrap"><span><i style="display:inline-block;width:12px;height:12px;background:#fde8e6;border-radius:3px"></i> '+t('missing')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#f4c7c3;border-radius:3px"></i> '+t('odV60')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#fce5cd;border-radius:3px"></i> '+t('odV120')+'</span></div></div>';
-  return h+list+'<div class="grid2"><div class="wide">'+odEdit()+'</div><div class="side"><div class="card" style="padding:14px 18px"><b>'+t('ppNew')+'</b><div class="muted" style="font-size:13px;margin:4px 0 10px">'+t('odNewLead')+'</div><button class="btn dark" onclick="S.pp=S.pp||{filter:\'All\',q:\'\'};S.pp.add=true;go(\'people\')">+ '+t('ppAddNew')+'</button></div></div></div></main>';
+  return h+list+'<div class="grid2"><div class="wide">'+odEdit()+'</div><div class="side"><div class="card" style="padding:14px 18px"><b>'+t('ppNew')+'</b><div class="muted" style="font-size:13px;margin:4px 0 10px">'+t('odNewLead')+'</div><button class="btn dark" onclick="S.pp=S.pp||{filter:\'All\',q:\'\'};S.pp.add=true;go(\'docs\')">+ '+t('ppAddNew')+'</button></div></div></div></main>';
 }
 function odEdit(){
   var o=ofOffice(S.od.sel); if(!o) return '';

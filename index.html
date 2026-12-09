@@ -788,6 +788,7 @@ function docLines(k){ var D=S.docs&&S.docs.dt; if(!D) return {lines:[]}; var L=[
   else { var w=D.workers||{}; L.push({t:w.title,h:'HEADING1'}); (w.lines||[]).forEach(function(x){ L.push({t:x}); }); }
   return {lines:L}; }
 function docsHtml(){
+  if(!S.om) S.om={tab:'term',pick:{},showSent:false,lang:(function(){ try{ return localStorage.getItem('tho.msglang')||S.lang; }catch(e){ return S.lang; } })()};
   var tab=S.dtab=S.dtab||'wa';
   var h='<main><div><h1>'+ict('docs')+'</h1><p class="lead">'+fxT('docsLead2')+'</p></div>';
   var unsent=S.of?['term','join','rejoin'].reduce(function(n,k){ return n+omList(k).filter(function(y){ return !omSent(k,y.id); }).length; },0):0;

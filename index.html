@@ -439,7 +439,7 @@ function planPick(row,i,el){
   var p=S.plan.people.find(function(x){return x.row===row;}); if(!p) return;
   var tx=p.cells[i]||'';
   var r=el?el.getBoundingClientRect():null;
-  S.cell={row:row,i:i,r:r?{l:r.left,t:r.top,w:r.width,h:r.height}:null}; S.pick=codesOf(tx); S.dbl=!/ or /.test(tx)&&S.pick.length>1; render();
+  S.cell={row:row,i:i,r:r?{l:r.left,t:r.top,w:r.width,h:r.height}:null}; S.pick=codesOf(tx); S.dbl=!/ or /.test(tx)&&S.pick.length>1; S.multi=S.pick.length>1; render();
 }
 function placeEd(){
   var e=document.getElementById('planEd'); if(!e||!S.cell) return;
@@ -456,7 +456,7 @@ function planEditor(P,D,M,f,wdn){
   var g=grpOf(p), both=(g.komp&&g.exp)||g.training;
   var showK=both||g.komp||!g.exp, showE=both||g.exp;
   var btn=function(x){ var on=S.pick.indexOf(x.code)>=0;
-    return '<button class="sb'+(on?' on':'')+'" style="background:'+esc(x.bg||'#fff')+';color:'+esc(x.fg||'#141823')+'" title="'+esc(x.time||'')+'" onclick="togPick(\''+esc(x.code)+'\')">'+esc(x.code)+'</button>'; };
+    return '<button class="sb'+(on?' on':'')+'" style="background:'+esc(x.bg||'#fff')+';color:'+esc(x.fg||'#141823')+'" title="'+esc(x.time||'')+'" onclick="'+(S.multi?'togPick':'planSave')+'(\''+esc(x.code)+'\')">'+esc(x.code)+'</button>'; };
   var ex=(P.extra||[]).filter(function(x){ var a=anyD(x.from), b=anyD(x.to)||a; return a&&d.dt>=a&&d.dt<=b; }).map(function(x){ return M[x.code]; }).filter(Boolean);
   var grp=function(name,list){ return list.length?'<div><div class="muted" style="font-size:12px;font-weight:700;margin-bottom:6px">'+name+'</div><div class="chips">'+list.map(btn).join('')+'</div></div>':''; };
   var K=(P.shifts||[]).filter(function(x){return x.group==='komp';}), E=(P.shifts||[]).filter(function(x){return x.group==='exp';});
@@ -465,15 +465,17 @@ function planEditor(P,D,M,f,wdn){
     '<button class="btn" style="margin-left:auto" onclick="S.cell=null;render()">✕</button></div>'+
     '<div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:14px">'+
     (both?'<div class="muted" style="font-size:13px">'+t('bothGroups')+'</div>':'')+
-    '<div class="muted" style="font-size:13px">'+t('pickHint')+'</div>'+
+    '<div class="muted" style="font-size:13px">'+(S.multi?fxT('pickMulti'):fxT('pickOne'))+'</div>'+
     (showK?grp('KOMP',K):'')+(showE?grp('EXP',E):'')+grp(t('extraS'),ex)+
     '<div class="chips"><button class="chip" onclick="planSave(\'-\')">– '+t('dayOff')+'</button><button class="chip" onclick="planSave(\'Holiday\')">'+t('holiday')+'</button><button class="chip" onclick="planSave(\'\')">'+t('clear')+'</button></div>'+
-    (S.pick.length>1?'<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px"'+(S.dbl?' checked':'')+' onchange="S.dbl=this.checked;render()">'+t('doubleShift')+'</label>':'')+
-    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn dark" onclick="planSave(null)"'+(S.pick.length?'':' disabled')+'>'+t('saveToPlan')+(preview?': '+esc(preview):'')+'</button><button class="btn" onclick="S.cell=null;render()">'+t('cancel')+'</button></div>'+
+    (S.multi?(S.pick.length>1?'<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px"'+(S.dbl?' checked':'')+' onchange="S.dbl=this.checked;render()">'+t('doubleShift')+'</label>':'')+
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn dark" onclick="planSave(null)"'+(S.pick.length?'':' disabled')+'>'+t('saveToPlan')+(preview?': '+esc(preview):'')+'</button><button class="btn" onclick="S.multi=false;S.pick=[];S.dbl=false;render()">'+fxT('singleB')+'</button></div>'
+    :'<div><button class="btn" onclick="S.multi=true;S.pick=[];S.dbl=false;render()">＋ '+fxT('multiB')+'</button></div>')+
     '<div class="muted" style="font-size:12px">'+t('saveNote')+'</div></div></div>';
 }
 function togPick(c){ var i=S.pick.indexOf(c); if(i>=0) S.pick.splice(i,1); else S.pick.push(c); if(S.pick.length<2) S.dbl=false; render(); }
 function planSave(txt){
+  if(S.planSaving) return; S.planSaving=1; setTimeout(function(){ S.planSaving=0; },1500);
   var p=S.plan.people.find(function(x){return x.row===S.cell.row;}), d=S.plan.dates[S.cell.i];
   if(txt===null) txt=S.pick.join(S.dbl?'/':' or ');
   google.script.run.withSuccessHandler(function(r){ S.plan=r; S.cell=null; S.pick=[]; render(); toast(t('saved')); }).withFailureHandler(fail).savePlanCell(p.row,d.col,txt);
@@ -538,7 +540,7 @@ function kxHtml(){
     '<div class="muted" style="font-size:12px">'+t('offHint')+'</div></div></div>';
   return h+top+stats+block('KOMP',false)+block('EXP',true)+offs+'</main>';
 }
-function kxGive(row){ var X=kxDay(); S.page='plan'; S.planStart=X.d.i; S.cell={row:row,i:X.d.i,r:null}; S.pick=[]; S.dbl=false; render(); window.scrollTo(0,0); }
+function kxGive(row){ var X=kxDay(); S.page='plan'; S.planStart=X.d.i; S.cell={row:row,i:X.d.i,r:null}; S.pick=[]; S.dbl=false; S.multi=false; render(); window.scrollTo(0,0); }
 function kxCopy(){
   var K=kxData(), d=K.X.d, out=[d.dt.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})];
   [['KOMP',false],['EXP',true]].forEach(function(b){ out.push('',b[0]); K.cards.filter(function(c){return c.exp===b[1]&&c.ppl.length;}).forEach(function(c){ out.push(c.code+' ('+c.time+'): '+c.ppl.map(function(p){return p.name+' '+p.th+(p.training?' – training'+(p.sector&&p.sector!=='–'?' '+p.sector:''):'');}).join(', ')); }); });
@@ -769,24 +771,41 @@ function dtWeather(iso){ S.wx=S.wx||{}; if(S.wx[iso]!==undefined) return S.wx[is
     .then(function(r){ return r.json(); }).then(function(j){ var w=dtWxEmoji(j.daily.weather_code[0],j.daily.temperature_2m_max[0]); if(w){ S.wx[iso]=w; if(S.page==='docs') render(); } }).catch(function(){}); }catch(e){}
   return ''; }
 function dtEmoji(iso){ var dt=dtDay(iso), sp=dtSpecial(dt), wx=dtWeather(iso), pool=dtPool(dt); if(sp) return sp+(wx?' '+wx:''); if(wx) return wx+pool[0]; return pool[0]+pool[1]; }
+var DT_UA_DAYS=['неділю','понеділок','вівторок','середу','четвер','пʼятницю','суботу'], DT_EN_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function dtSchedLang(){ if(!S.schedLang){ try{ S.schedLang=localStorage.getItem('tho.schedLang')||'en'; }catch(e){ S.schedLang='en'; } } return S.schedLang; }
+function dtSetSchedLang(l){ S.schedLang=l; try{ localStorage.setItem('tho.schedLang',l); }catch(e){} render(); }
+function dtSchedLines(s,lang){ var L=[], ua=lang==='uk', dt=s.iso?dtDay(s.iso):null;
+  var day=dt?(ua?DT_UA_DAYS:DT_EN_DAYS)[dt.getDay()]:s.dayName;
+  L.push({t:(ua?'Розклад на '+day+'('+s.date+')':'Schedule for '+day+'('+s.date+')')+' '+dtEmoji(s.iso),h:'HEADING1'}); L.push({t:''});
+  [[ua?'КОМПЛЕКТАЦІЯ':'KOMPLETACE',s.komp||[]],[ua?'ЛОГІСТИКА':'LOGISTIKA',s.exp||[]]].forEach(function(g){ L.push({t:g[0],h:'HEADING2'}); L.push({t:''});
+    g[1].forEach(function(x){ L.push({t:x.timing?x.short+'('+x.timing+')':x.short,h:'HEADING3'}); x.people.forEach(function(p){ L.push({t:ua?String(p).replace(/ – Sector /,' – Сектор '):p}); }); L.push({t:''}); }); });
+  L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); (s.off||[]).forEach(function(p){ L.push({t:p}); });
+  return L; }
 function docLines(k){ var D=S.docs&&S.docs.dt; if(!D) return {lines:[]}; var L=[];
   if(k==='plan'){ var s=D.schedule||{}; if(s.error) return {lines:[{t:'⚠ '+s.error}]};
-    L.push({t:'Schedule for '+s.dayName+'('+s.date+') '+dtEmoji(s.iso),h:'HEADING1'}); L.push({t:''});
-    [['KOMPLETACE',s.komp||[]],['LOGISTIKA',s.exp||[]]].forEach(function(g){ L.push({t:g[0],h:'HEADING2'}); L.push({t:''});
-      g[1].forEach(function(x){ L.push({t:x.timing?x.short+'('+x.timing+')':x.short,h:'HEADING3'}); x.people.forEach(function(p){ L.push({t:p}); }); L.push({t:''}); }); });
-    L.push({t:'Days off',h:'HEADING2'}); (s.off||[]).forEach(function(p){ L.push({t:p}); }); }
+    L=dtSchedLines(s,'en'); }
   else if(k==='adv'){ var a=D.adv||{}; L.push({t:a.title,h:'HEADING1'}); if(!(a.lines||[]).length) L.push({t:'(no advances this week)'}); else a.lines.forEach(function(x){ L.push({t:x}); }); }
   else { var w=D.workers||{}; L.push({t:w.title,h:'HEADING1'}); (w.lines||[]).forEach(function(x){ L.push({t:x}); }); }
   return {lines:L}; }
 function docsHtml(){
-  var h='<main><div><h1>'+ict('docs')+'</h1><p class="lead">'+t('docsLead')+'</p></div>';
-  if(!S.docs) return h+(S.of?omHtml()+omLogHtml()+ppNewHtml():'')+'<div class="card soon">'+(S.docsErr?'⚠ '+esc(S.docsErr):t('loading'))+'</div></main>';
-  h+=(S.of?omHtml()+omLogHtml()+ppNewHtml():'<div class="card soon">'+t('loading')+'</div>');
+  var tab=S.dtab=S.dtab||'wa';
+  var h='<main><div><h1>'+ict('docs')+'</h1><p class="lead">'+fxT('docsLead2')+'</p></div>';
+  var unsent=S.of?['term','join','rejoin'].reduce(function(n,k){ return n+omList(k).filter(function(y){ return !omSent(k,y.id); }).length; },0):0;
+  var miss=S.of?omMissing().length:0;
+  var T=[['wa','📤 '+fxT('dtWa'),0],['office',ict('omH'),unsent],['new',ict('ppNew'),miss],['log','🕘 '+t('omLogH'),0]];
+  h+='<div class="chips" style="margin:0 0 16px">'+T.map(function(x){ return '<button class="chip'+(tab===x[0]?' on':'')+'" onclick="S.dtab=\''+x[0]+'\';'+(x[0]==='log'?'S.omLogOpen=true;S.omLog=null;':'')+'render()">'+x[1]+(x[2]?' <span style="background:#c62828;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:4px">'+x[2]+'</span>':'')+'</button>'; }).join('')+'</div>';
+  var wait='<div class="card soon">'+t('loading')+'</div>';
+  if(tab==='office') return h+(S.of?omHtml():wait)+'</main>';
+  if(tab==='new') return h+(S.of?ppNewHtml():wait)+'</main>';
+  if(tab==='log') return h+(S.of?omLogHtml():wait)+'</main>';
+  if(!S.docs) return h+'<div class="card soon">'+(S.docsErr?'⚠ '+esc(S.docsErr):t('loading'))+'</div></main>';
+  var lg=dtSchedLang();
   return h+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+DOCS.map(function(D){
     var d=docLines(D.key), L=d.lines||[];
     var body=L.length?L.map(function(l,i){ var head=/HEADING|TITLE/.test(l.h); var st=(i===0&&(head||l.b))?'font-size:18px;font-weight:700;margin:0 0 8px':head?'font-size:15px;font-weight:700;margin:12px 0 2px':l.b?'font-weight:700;margin:8px 0 0':'margin:0';
       return l.t?'<p style="'+st+'">'+esc(l.t)+'</p>':'<div style="height:8px"></div>'; }).join(''):'<p class="muted" style="margin:0">'+t('emptyDoc')+'</p>';
-    return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+D.color+'"><b style="font-size:16px">'+t(D.title)+'</b><div style="font-size:12px;opacity:.85">'+t('dtLive')+'</div></div>'+
+    var langs=false?'<div class="chips" style="margin-top:8px">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+';border-color:rgba(255,255,255,.5)" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>':'';
+    return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+D.color+'"><b style="font-size:16px">'+t(D.title)+'</b><div style="font-size:12px;opacity:.85">'+t('dtLive')+'</div>'+langs+'</div>'+
       '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+t(D.when+'Live')+(D.key==='adv'&&S.docs.dt.adv?' · '+esc(S.docs.dt.adv.from+' – '+S.docs.dt.adv.to):'')+'</div>'+
       '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+body+'</div>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="docCopy(\''+D.key+'\')">'+t('copyTextB')+'</button>'+'<button class="btn" onclick="loadDocs();toast(t(\'dtReloading\'))">🔄 '+t('refresh')+'</button></div></div>'; }).join('')+'</div></main>';
@@ -969,8 +988,9 @@ function omText(kind,L){
 function omMissing(){ return omList('join').concat(omList('rejoin')).filter(function(x){ var n=omAddedDays(x.id); return n!==null&&n>3&&!omDocsOk(x.o); }); }
 function omHtml(){
   var M=S.om=S.om||{tab:'term',pick:{},showSent:false,lang:(function(){ try{ return localStorage.getItem('tho.msglang')||S.lang; }catch(e){ return S.lang; } })()};
+  if(M.tab==='visa') M.tab='term';
   var kind=M.tab, L=omList(kind), P=omPicked(kind,L), txt=omText(kind,P);
-  var tabs=[['term',ict('omTerm')],['join',ict('omJoin')],['rejoin',ict('omRejoin')],['visa',ict('omVisa')]].map(function(x){ var n=omList(x[0]).filter(function(y){ return !omSent(x[0],y.id); }).length;
+  var tabs=[['term',ict('omTerm')],['join',ict('omJoin')],['rejoin',ict('omRejoin')]].map(function(x){ var n=omList(x[0]).filter(function(y){ return !omSent(x[0],y.id); }).length;
     return '<button class="chip'+(M.tab===x[0]?' on':'')+'" onclick="S.om.tab=\''+x[0]+'\';render()">'+x[1]+(n?' <b style="background:#c62828;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px">'+n+'</b>':'')+'</button>'; }).join('');
   var langs=[['en','EN'],['cs','CZ'],['uk','UA']].map(function(x){ return '<button class="chip'+(M.lang===x[0]?' on':'')+'" onclick="omLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('');
   var docsCol=kind==='join'||kind==='rejoin';
@@ -1022,7 +1042,7 @@ function vAlertHtml(){
   var parts=[]; if(gone) parts.push(gone+' '+t('vExpired')); if(d30) parts.push(d30+' '+t('vIn30')); if(d60) parts.push(d60+' '+t('vIn60'));
   return '<div class="card" style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:'+(gone||d30?'#fde8e6':'#fff4e5')+';color:#141823;border-color:'+(gone||d30?'#f1a7a0':'#f5c58a')+'">'+
     '<b>🛂 '+t('vAlertH')+':</b><span>'+esc(parts.join(' · '))+'</span><span class="muted" style="font-size:12px;color:#5b4a2a">'+esc(V.slice().sort(function(a,b){return a.d-b.d;}).slice(0,6).map(function(v){ return v.p.name+' '+ofD(v.o.visa); }).join(', '))+(V.length>6?' …':'')+'</span>'+
-    '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn" onclick="S.om=S.om||null;go(\'docs\');setTimeout(function(){ if(S.om){S.om.tab=\'visa\';render();} },300)">📨 '+t('vMsg')+'</button><button class="btn" onclick="S.od=S.od||{f:\'\',q:\'\'};S.od.f=\'v60\';go(\'details\')">'+t('vOpen')+' →</button></span></div>';
+    '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn" onclick="S.od=S.od||{f:\'\',q:\'\'};S.od.f=\'v60\';go(\'details\')">'+t('vOpen')+' →</button></span></div>';
 }
 /* Signed-in devices (stay signed in) – only in the GitHub app, through bridge.js › THO_AUTH */
 function devHtml(){
@@ -1071,7 +1091,7 @@ function rjCard(f,i){
     (f.fromLog?'<div class="muted" style="font-size:12px;margin-top:6px">'+t('rjOld')+'</div>':'')+
     '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn dark" onclick="rjFill('+i+')">🔁 '+t('rjBtn')+'</button></div></div>';
 }
-function rjCheck(){ var b=document.getElementById('np_former'); if(!b) return; S.pp.rjList=rjFind(); b.innerHTML=S.pp.rejoin?'':S.pp.rjList.map(rjCard).join(''); }
+function rjCheck(){ var b=document.getElementById('np_former'); if(!b) return; S.pp.rjList=rjFind(); b.innerHTML=S.pp.rejoin?'':S.pp.rjList.map(rjCard).join(''); var m=document.getElementById('np_rjm'); if(m) m.style.display=S.pp.rejoin?'none':'flex'; }
 function rjFill(i){
   var f=(S.pp.rjList||[])[i]; if(!f) return;
   var set=function(id,v){ var e=document.getElementById(id); if(e&&v!==undefined&&v!==null&&String(v)!=='') e.value=v; };
@@ -1079,7 +1099,7 @@ function rjFill(i){
   set('np_contract',omOd(f,'contract')); set('np_gender',omOd(f,'gender')); set('np_phone',omOd(f,'contact number')); set('np_acc',omOd(f,'account number'));
   var iso=function(v){ v=String(v||''); return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):''; };
   set('np_dob',iso(omOd(f,'date of birth'))); set('np_visa',iso(omOd(f,'visa expiration date')));
-  S.pp.rejoin={oldId:f.id||'',th:f.th,name:f.name,noRehire:!!f.noRehire,term:f.term};
+  S.pp.rejoin={oldId:f.id||'',th:f.th,name:f.name,noRehire:!!f.noRehire,term:f.term}; var rm=document.getElementById('np_rjm'); if(rm) rm.style.display='none';
   omBoxRe('np');
   var b=document.getElementById('np_former'); if(b) b.innerHTML='<div style="grid-column:1/-1;padding:10px 12px;border-radius:8px;background:'+(f.noRehire?'#fde8e6':'#e6f4ea')+';color:#141823;font-size:13px;font-weight:600">🔁 '+esc(t('rjFilling').replace('{name}',f.name).replace('{d}',ofD(f.term)||'?'))+(f.noRehire?' 🚫 '+t('rjNoRehire'):'')+' <button type="button" class="btn" style="min-height:26px;padding:2px 8px;font-size:12px;margin-left:8px" onclick="S.pp.rejoin=null;rjCheck();var s=document.getElementById(\'np_save\');if(s)s.textContent=t(\'save\')">'+t('cancel')+'</button></div>';
   var s=document.getElementById('np_save'); if(s) s.textContent='🔁 '+t('rjSave');
@@ -1097,6 +1117,13 @@ function ppForm(){
     '<label>'+t('ppWorkNo')+'<input id="np_id" placeholder="TH1_8801_0000@wh1.rohlik.cz" oninput="rjCheck()"></label>'+
     '<label>'+t('ppFullName')+'<input id="np_name" placeholder="'+t('ppAsPassport')+'" oninput="rjCheck()"></label>'+
     '<div id="np_former" style="grid-column:1/-1;display:contents"></div>'+
+    '<div id="np_rjm" style="grid-column:1/-1;display:'+(S.pp&&S.pp.rejoin?'none':'flex')+';flex-direction:column;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">'+
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="np_rjm_on" style="width:18px;height:18px" onchange="document.getElementById(\'np_rjm_f\').style.display=this.checked?\'grid\':\'none\'"> 🔁 '+fxT('rjmTick')+'</label>'+
+      '<div id="np_rjm_f" style="display:none;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">'+
+        '<label>'+fxT('rjmOld')+'<input id="np_rj_old" placeholder="TH1_8801_0000@wh1.rohlik.cz"></label>'+
+        '<label>'+fxT('rjmLeft')+'<input id="np_rj_left" type="date"></label>'+
+        '<label>'+fxT('rjmHours')+'<input id="np_rj_hours" type="number" min="0" step="0.1" placeholder="0"></label>'+
+        '<div class="muted" style="grid-column:1/-1;font-size:12px">'+fxT('rjmHint')+'</div></div></div>'+
     '<label>'+t('odGender')+ofSel('np_gender',['Male','Female'],'Male')+'</label>'+
     '<label>Komp / Exp'+ofSel('np_group',[['','–'],'Komp','Exp'],'Komp')+'</label>'+
     '<label>'+t('ppType')+ofSel('np_type',[['Training',t('wtTraining')],['Part-time',t('wtPart')],['Full-time',t('wtFull')],['Coordinator',t('wtCoord')]],'Training')+'</label>'+
@@ -1112,6 +1139,7 @@ function ppForm(){
 }
 function ppSave(){ var p={ id:ofV('np_id').trim(), name:ofV('np_name').trim(), gender:ofV('np_gender'), group:ofV('np_group'), type:ofV('np_type'), contract:ofV('np_contract'), phone:ofV('np_phone'), dob:ofV('np_dob'), visa:ofV('np_visa'), acc:ofV('np_acc'), docs:ofV('np_docs'), in1c:ofV('np_1c'), accom:ofV('np_accom'), d1c:omBoxTxt('np') };
   var R=S.pp.rejoin;
+  if(!R&&document.getElementById('np_rjm_on')&&document.getElementById('np_rjm_on').checked){ p.rj={old:ofV('np_rj_old').trim(),left:ofV('np_rj_left'),hours:ofV('np_rj_hours')}; if(!p.rj.left&&!confirm(fxT('rjmNoLeft'))) return; }
   if(R){ if(R.noRehire&&!confirm(t('rjConfirm').replace('{name}',R.name))) return; p.oldId=R.oldId||R.th; p.confirm=!!R.noRehire;
     ofRun('rejoinPerson',[p],function(r){ S.pp.add=false; S.pp.rejoin=null; S.pp.sel=p.id; toast(t('rjDone')+': '+r.done.join(', ')); }); return; }
   ofRun('addPerson',[p],function(r){ S.pp.add=false; S.pp.sel=p.id; toast(t('ppAdded')+': '+r.done.join(', ')); }); }
@@ -1161,7 +1189,7 @@ function odHtml(){
     '<input class="inp" id="odQ" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(D.q||'')+'" oninput="S.od.q=this.value;render();var e=document.getElementById(\'odQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>'+
     '<div class="scroll"><table class="dt"><tr><th>'+t('name')+'</th><th>'+t('number')+'</th><th>'+t('odContract')+'</th><th>'+t('odDocsS')+'</th><th>'+t('od1c')+'</th><th>'+t('odDob')+'</th><th>'+t('odPhone')+'</th><th>'+t('odAccS')+'</th><th>'+t('odVisa')+'</th><th>'+t('odGender')+'</th><th>'+t('odAccomS')+'</th></tr>'+rows+'</table></div>'+
     '<div class="muted" style="font-size:12px;padding:10px 16px;display:flex;gap:16px;flex-wrap:wrap"><span><i style="display:inline-block;width:12px;height:12px;background:#fde8e6;border-radius:3px"></i> '+t('missing')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#f4c7c3;border-radius:3px"></i> '+t('odV60')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#fce5cd;border-radius:3px"></i> '+t('odV120')+'</span></div></div>';
-  return h+list+'<div class="grid2"><div class="wide">'+odEdit()+'</div><div class="side"><div class="card" style="padding:14px 18px"><b>'+t('ppNew')+'</b><div class="muted" style="font-size:13px;margin:4px 0 10px">'+t('odNewLead')+'</div><button class="btn dark" onclick="S.pp=S.pp||{filter:\'All\',q:\'\'};S.pp.add=true;go(\'docs\')">+ '+t('ppAddNew')+'</button></div></div></div></main>';
+  return h+list+'<div class="grid2"><div class="wide">'+odEdit()+'</div><div class="side"><div class="card" style="padding:14px 18px"><b>'+t('ppNew')+'</b><div class="muted" style="font-size:13px;margin:4px 0 10px">'+t('odNewLead')+'</div><button class="btn dark" onclick="S.pp=S.pp||{filter:\'All\',q:\'\'};S.pp.add=true;S.dtab=\'new\';go(\'docs\')">+ '+t('ppAddNew')+'</button></div></div></div></main>';
 }
 function odEdit(){
   var o=ofOffice(S.od.sel); if(!o) return '';
@@ -1648,19 +1676,19 @@ var FX_TX={
   msH:'Milestones this week',msReached:'reached {h} h',msRate:'new pay rate',
   wxH:'Weather in Chrášťany',wxNow:'now',wxToday:'Today',wxTom:'Tomorrow',wxSnow:'Snow',wxIce:'Ice / freezing rain',wxFrost:'Hard frost',wxHeat:'Heat',wxStorm:'Storm',wxWind:'Strong wind',wxFog:'Fog',
   srch:'Search',srchPh:'Name or working number…',srchNone:'Nobody found.',srchPerson:'Person',srchDetails:'Details',srchData:'Data',srchLocker:'Locker',srchGone:'terminated',srchHint:'Ctrl+K',
-  snowOn:'Snow on – click to turn off',snowOff:'Snow off – click to turn on',copied:'Copied'},
+  dtWa:'For WhatsApp',docsLead2:'Texts to copy for WhatsApp, messages for the office and new people – all built live from the sheet.',rjmTick:'Re-joining – worked here before',rjmOld:'Old working number (if different)',rjmLeft:'Last working day before',rjmHours:'Old total hours',rjmHint:'Shows in Messages for the office › Re-joining (not New joining). Old hours count for the pay rate when the working number is new; with the same number they are already in Data. A new 4-digit code is made.',rjmNoLeft:'Last working day is empty – save anyway?',pickOne:'Click a shift – it is saved straight away.',pickMulti:'Pick several shifts to offer them (S6 or S7), or tick double shift, then save.',multiB:'Several shifts (offer / double)',singleB:'Back to one shift',snowOn:'Snow on – click to turn off',snowOff:'Snow off – click to turn on',copied:'Copied'},
  cs:{cend:'Konec smlouvy',cendH:'Končící smlouvy',cendGone:'skončila',cendIn:'končí za {n} d',cendToday:'končí dnes',open:'Údaje kanceláře',
   bdH:'Narozeniny',bdToday:'dnes',bdTom:'zítra',bdIn:'za {n} dní',bdTurns:'{n} let',bdCopy:'Kopírovat přání',
   msH:'Milníky tento týden',msReached:'dosáhl(a) {h} h',msRate:'nová sazba',
   wxH:'Počasí v Chrášťanech',wxNow:'teď',wxToday:'Dnes',wxTom:'Zítra',wxSnow:'Sníh',wxIce:'Náledí / mrznoucí déšť',wxFrost:'Silný mráz',wxHeat:'Vedro',wxStorm:'Bouřky',wxWind:'Silný vítr',wxFog:'Mlha',
   srch:'Hledat',srchPh:'Jméno nebo pracovní číslo…',srchNone:'Nikdo nenalezen.',srchPerson:'Osoba',srchDetails:'Údaje',srchData:'Data',srchLocker:'Skříňka',srchGone:'ukončen',srchHint:'Ctrl+K',
-  snowOn:'Sníh zapnutý – kliknutím vypnete',snowOff:'Sníh vypnutý – kliknutím zapnete',copied:'Zkopírováno'},
+  dtWa:'Pro WhatsApp',docsLead2:'Texty ke zkopírování pro WhatsApp, zprávy pro kancelář a noví lidé – vše živě z tabulky.',rjmTick:'Znovu nastupuje – už u nás pracoval(a)',rjmOld:'Staré pracovní číslo (pokud jiné)',rjmLeft:'Poslední pracovní den předtím',rjmHours:'Odpracované hodiny celkem (dříve)',rjmHint:'Zobrazí se ve Zprávách pro kancelář › Znovu nastupuje (ne Nový nástup). Staré hodiny se počítají do sazby, pokud je pracovní číslo nové; se stejným číslem už jsou v Data. Vytvoří se nový 4místný kód.',rjmNoLeft:'Poslední pracovní den je prázdný – přesto uložit?',pickOne:'Klikněte na směnu – uloží se hned.',pickMulti:'Vyberte více směn jako nabídku (S6 nebo S7), nebo zaškrtněte dvojitou směnu, pak uložte.',multiB:'Více směn (nabídka / dvojitá)',singleB:'Zpět na jednu směnu',snowOn:'Sníh zapnutý – kliknutím vypnete',snowOff:'Sníh vypnutý – kliknutím zapnete',copied:'Zkopírováno'},
  uk:{cend:'Кінець договору',cendH:'Договори, що закінчуються',cendGone:'закінчився',cendIn:'закінчується через {n} дн.',cendToday:'закінчується сьогодні',open:'Дані офісу',
   bdH:'Дні народження',bdToday:'сьогодні',bdTom:'завтра',bdIn:'через {n} дн.',bdTurns:'{n} р.',bdCopy:'Копіювати привітання',
   msH:'Досягнення цього тижня',msReached:'досяг(ла) {h} год',msRate:'нова ставка',
   wxH:'Погода в Хрaштянах',wxNow:'зараз',wxToday:'Сьогодні',wxTom:'Завтра',wxSnow:'Сніг',wxIce:'Ожеледь / крижаний дощ',wxFrost:'Сильний мороз',wxHeat:'Спека',wxStorm:'Гроза',wxWind:'Сильний вітер',wxFog:'Туман',
   srch:'Пошук',srchPh:'Ім’я або робочий номер…',srchNone:'Нікого не знайдено.',srchPerson:'Особа',srchDetails:'Дані',srchData:'Дані роботи',srchLocker:'Шафка',srchGone:'звільнений',srchHint:'Ctrl+K',
-  snowOn:'Сніг увімкнено – натисніть, щоб вимкнути',snowOff:'Сніг вимкнено – натисніть, щоб увімкнути',copied:'Скопійовано'}};
+  dtWa:'Для WhatsApp',docsLead2:'Тексти для WhatsApp, повідомлення для офісу та нові люди – все наживо з таблиці.',rjmTick:'Повертається – вже працював(ла) у нас',rjmOld:'Старий робочий номер (якщо інший)',rjmLeft:'Останній робочий день раніше',rjmHours:'Відпрацьовані години (раніше)',rjmHint:'Показується в Повідомленнях для офісу › Повернення (не Новий працівник). Старі години враховуються для ставки, якщо робочий номер новий; з тим самим номером вони вже є в Data. Створюється новий 4-значний код.',rjmNoLeft:'Останній робочий день не вказано – все одно зберегти?',pickOne:'Натисніть на зміну – вона збережеться одразу.',pickMulti:'Виберіть кілька змін як пропозицію (S6 або S7) або позначте подвійну зміну, потім збережіть.',multiB:'Кілька змін (пропозиція / подвійна)',singleB:'Назад до однієї зміни',snowOn:'Сніг увімкнено – натисніть, щоб вимкнути',snowOff:'Сніг вимкнено – натисніть, щоб увімкнути',copied:'Скопійовано'}};
 FX_TX.uk.wxH='Погода в Храштянах';
 function fxT(k,n){ var L=FX_TX[S.lang]||FX_TX.en, x=L[k]!==undefined?L[k]:(FX_TX.en[k]||k); return n!==undefined?String(x).replace('{n}',n).replace('{h}',n):x; }
 function fxCopy(txt){ try{ navigator.clipboard.writeText(txt).then(function(){ toast(fxT('copied')); },function(){ fxCopyOld(txt); }); }catch(e){ fxCopyOld(txt); } }
@@ -1788,18 +1816,6 @@ function fxFireworks(){
     c.globalAlpha=1; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
-/* confetti (pay-rate milestone) */
-function fxConfetti(){
-  var cv=document.createElement('canvas'); cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:42';
-  document.body.appendChild(cv); var r=window.devicePixelRatio||1; cv.width=innerWidth*r; cv.height=innerHeight*r;
-  var c=cv.getContext('2d'), t0=performance.now(); c.setTransform(r,0,0,r,0,0);
-  var cols=['#f7b733','#fc4a1a','#4abdac','#7b5cff','#2ecc71','#ff6fb5'], P=[];
-  for(var i=0;i<140;i++) P.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.35,vx:(Math.random()-.5)*12,vy:-4-Math.random()*8,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[i%6],w:6+Math.random()*5});
-  var loop=function(t){ if(t-t0>3800){ cv.remove(); return; } c.clearRect(0,0,innerWidth,innerHeight);
-    P.forEach(function(p){ p.x+=p.vx; p.y+=p.vy; p.vy+=.25; p.vx*=.99; p.a+=p.va; c.save(); c.translate(p.x,p.y); c.rotate(p.a); c.fillStyle=p.c; c.fillRect(-p.w/2,-p.w/4,p.w,p.w/2); c.restore(); });
-    requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
-}
 function fxDecor(){
   var on=fxSeason()&&fxSnowOn();
   if(on){ fxSnowStart(); fxLights(true); } else { fxSnowStop(); fxLights(false); var s=document.getElementById('fxSanta'); if(s) s.remove(); }
@@ -1912,18 +1928,6 @@ function fxBdHtml(){
     return '<div class="fxl"><span style="flex:1">'+(x.d===0?'🎉 ':'')+esc(x.p.name)+' <span class="muted" style="font-size:12px">· '+fxT('bdTurns',x.age)+'</span></span><span class="fxchip'+(x.d===0?' red':'')+'">'+w+'</span>'+
       (x.d<=1?'<button class="btn" style="padding:3px 9px;font-size:12px" onclick="fxCopy(fxWish(S.fxBd['+i+'].p.name))">📋 '+fxT('bdCopy')+'</button>':'')+'</div>'; }).join('')+'</div>';
 }
-var FX_BANDS=[[250,'kv'],[1000,'kv+'],[2000,'dv'],[4000,'dv+'],[6000,'dv extra']];
-function fxMsHtml(){
-  if(S.fxMs===undefined){ S.fxMs=null; try{ google.script.run.withSuccessHandler(function(r){ S.fxMs=r||[]; if(S.page==='home') render(); fxMsParty(); }).withFailureHandler(function(){ S.fxMs=[]; }).getMilestones(); }catch(e){ S.fxMs=[]; } }
-  var L=S.fxMs||[]; if(!L.length) return '';
-  return '<div class="card"><h3>🎉 '+fxT('msH')+'</h3>'+L.slice(0,8).map(function(x){
-    var b=FX_BANDS.filter(function(z){ return z[0]===x.mark; })[0];
-    return '<div class="fxl"><span style="flex:1">🏅 '+esc(x.name)+' – '+fxT('msReached',x.mark)+'</span><span class="fxchip">'+fxT('msRate')+(b?' '+esc(b[1]):'')+'</span><span class="muted" style="font-size:12px">'+esc(ofDM(x.date))+'</span></div>'; }).join('')+'</div>';
-}
-function fxMsParty(){ var L=S.fxMs||[]; if(!L.length) return; var seen={}; try{ seen=JSON.parse(localStorage.getItem('tho.msSeen')||'{}'); }catch(e){}
-  var nw=L.filter(function(x){ return !seen[x.th+'|'+x.mark]; }); if(!nw.length) return;
-  nw.forEach(function(x){ seen[x.th+'|'+x.mark]=1; }); try{ localStorage.setItem('tho.msSeen',JSON.stringify(seen)); }catch(e){}
-  if(S.page==='home') setTimeout(fxConfetti,400); }
 /* weather (Open-Meteo, from the browser) */
 function fxWxIcon(c){ if(c===0)return '☀️'; if(c<=2)return '🌤️'; if(c===3)return '☁️'; if(c===45||c===48)return '🌫️'; if(c>=51&&c<=57)return '🌦️'; if(c>=61&&c<=67)return '🌧️'; if(c>=71&&c<=77)return '🌨️'; if(c>=80&&c<=82)return '🌧️'; if(c===85||c===86)return '🌨️'; if(c>=95)return '⛈️'; return '🌡️'; }
 function fxWxLoad(){
@@ -1956,12 +1960,262 @@ var fx_homeHtml=homeHtml;
 homeHtml=function(){
   var h=fx_homeHtml();
   if(fxSeason()){ var g=fxGreeting(); if(g.g){ h=h.replace('>'+t('hello')+'</h1>','>'+esc(g.g)+'</h1>'+(g.c?'<p style="margin:4px 0 0;font-weight:600">'+esc(g.c)+'</p>':'')); } }
-  var row=S.of?fxBdHtml()+fxMsHtml():'';
+  var row=S.of?fxBdHtml():'';
   row+=fxWxHtml();
   var add=(S.of?fxCendHtml():'')+(row?'<div class="fxrow">'+row+'</div>':'');
   return add?h.replace('<div class="tiles">',add+'<div class="tiles">'):h;
 };
-fxInit(); render();
+fxInit();
+/* ===== 🎄 Christmas workers (9 Dec – 9 Jan): own list, plan, schedule and hours – apart from the normal people ===== */
+var XM_TX={
+ en:{xm:'Christmas workers',xmLead:'Seasonal workers 9 Dec – 9 Jan, kept apart from the normal people: own list, plan, schedule and pay ({r} Kč/h). Hours come from Data.',
+  tPeople:'People',tPlan:'Plan',tSched:'Schedule',tHours:'Hours & pay',add:'Add Christmas worker',name:'Full name',num:'Working number (e-mail)',grp:'Komp / Exp',phone:'Phone',save:'Save',cancel:'Cancel',
+  days:'Days',paidH:'Paid h (−3 %)',worked:'Worked h',pay:'Pay (Kč)',stays:'Stays after 9 Jan',status:'Status',active:'Active',left:'Left',moved:'Moved',markLeft:'Left',markActive:'Active again',
+  move:'Move ticked to the normal list',moveQ:'Move {n} people to the normal list (Total people, Office details, Plan, Access codes)?',none:'Nobody in the list yet.',
+  planLead:'Click a cell to give a shift – it saves straight away.',dayOff:'Day off',clear:'Clear',date:'Date',lastData:'Data has hours up to',noHours:'No Christmas worker has hours on this day (yet).',
+  total:'Total',whole:'Whole period',rate:'Rate (Kč/h)',copy:'Copy text',copied:'Copied',people:'people',yest:'Yesterday',open:'Open',sched:'Schedule for',off:'Days off',hoursT:'hours',saved:'Saved',
+  edit:'Edit'},
+ cs:{xm:'Vánoční brigádníci',xmLead:'Sezónní pracovníci 9. 12. – 9. 1., odděleně od běžných lidí: vlastní seznam, plán, rozpis a mzda ({r} Kč/h). Hodiny se berou z Data.',
+  tPeople:'Lidé',tPlan:'Plán',tSched:'Rozpis',tHours:'Hodiny a mzda',add:'Přidat vánočního brigádníka',name:'Celé jméno',num:'Pracovní číslo (e-mail)',grp:'Komp / Exp',phone:'Telefon',save:'Uložit',cancel:'Zrušit',
+  days:'Dny',paidH:'Placené h (−3 %)',worked:'Odpracováno h',pay:'Mzda (Kč)',stays:'Zůstává po 9. 1.',status:'Stav',active:'Aktivní',left:'Odešel',moved:'Přesunut',markLeft:'Odešel',markActive:'Znovu aktivní',
+  move:'Přesunout zaškrtnuté do běžného seznamu',moveQ:'Přesunout {n} lidí do běžného seznamu (Total people, Office details, Plan, Access codes)?',none:'Zatím nikdo v seznamu.',
+  planLead:'Klikněte na buňku a vyberte směnu – uloží se hned.',dayOff:'Volno',clear:'Smazat',date:'Datum',lastData:'Data mají hodiny do',noHours:'Žádný vánoční brigádník (zatím) nemá v tento den hodiny.',
+  total:'Celkem',whole:'Celé období',rate:'Sazba (Kč/h)',copy:'Kopírovat text',copied:'Zkopírováno',people:'lidí',yest:'Včera',open:'Otevřít',sched:'Rozpis na',off:'Volno',hoursT:'hodin',saved:'Uloženo',
+  edit:'Upravit'},
+ uk:{xm:'Різдвяні працівники',xmLead:'Сезонні працівники 9.12 – 9.01, окремо від звичайних: свій список, план, розклад і оплата ({r} Kč/год). Години з Data.',
+  tPeople:'Люди',tPlan:'План',tSched:'Розклад',tHours:'Години та оплата',add:'Додати різдвяного працівника',name:'Повне ім’я',num:'Робочий номер (e-mail)',grp:'Komp / Exp',phone:'Телефон',save:'Зберегти',cancel:'Скасувати',
+  days:'Дні',paidH:'Оплачені год (−3 %)',worked:'Відпрацьовано год',pay:'Оплата (Kč)',stays:'Залишається після 9.01',status:'Статус',active:'Активний',left:'Пішов',moved:'Переведений',markLeft:'Пішов',markActive:'Знову активний',
+  move:'Перевести позначених до звичайного списку',moveQ:'Перевести {n} людей до звичайного списку (Total people, Office details, Plan, Access codes)?',none:'Поки нікого в списку.',
+  planLead:'Натисніть на клітинку, щоб дати зміну – зберігається одразу.',dayOff:'Вихідний',clear:'Очистити',date:'Дата',lastData:'У Data є години до',noHours:'Жоден різдвяний працівник (ще) не має годин у цей день.',
+  total:'Разом',whole:'Весь період',rate:'Ставка (Kč/год)',copy:'Копіювати текст',copied:'Скопійовано',people:'людей',yest:'Вчора',open:'Відкрити',sched:'Розклад на',off:'Вихідні',hoursT:'год',saved:'Збережено',
+  edit:'Редагувати'}};
+function xmT(k){ var L=XM_TX[S.lang]||XM_TX.en; return L[k]!==undefined?L[k]:(XM_TX.en[k]||k); }
+ICONS.xmas='🎄';
+function xmLoad(){ google.script.run.withSuccessHandler(function(r){ S.xm=r; S.syncedAt=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); if(S.page==='xmas'||S.page==='home') render(); }).withFailureHandler(fail).getXmas(); }
+function xmRun(fn,args,ok){ S.xmBusy=1; render(); var r=google.script.run.withSuccessHandler(function(x){ S.xmBusy=0; if(x&&x.days) S.xm=x; if(ok) ok(x); render(); }).withFailureHandler(function(e){ S.xmBusy=0; render(); fail(e); }); r[fn].apply(r,args); }
+function xmIsoAdd(iso,n){ var p=iso.split('-'), d=new Date(+p[0],+p[1]-1,+p[2]+n); return rpIso(d); }
+function xmDM(iso){ var p=iso.split('-'); return p[2]+'.'+p[1]+'.'; }
+function xmF(n){ return (Math.round(n*100)/100).toFixed(2); }
+function xmKc(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' '); }
+function xmActive(){ return ((S.xm&&S.xm.people)||[]).filter(function(p){ return !/^moved|^left/i.test(p.status); }); }
+function xmBill(p,iso){ var H=(S.xm.hours||{})[p.th.toUpperCase()]||{}; return H[iso]||0; }
+function xmShift(code){ return ((S.xm&&S.xm.shifts)||[]).filter(function(x){ return x.code===code; })[0]; }
+function xmCell(p,iso){ return ((S.xm.plan||{})[p.th.toUpperCase()]||{})[iso]||''; }
+function xmDefDay(){ var X=S.xm, y=xmIsoAdd(ofToday(),-1), d=X.lastData&&X.lastData<y?X.lastData:y; if(d>X.to) d=X.to; if(d<X.from) d=X.from; return d; }
+
+/* ---- page ---- */
+function xmHtml(){
+  var X=S.xm, tab=S.xmTab=S.xmTab||'people';
+  var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?X.rate:190))+'</p></div>';
+  if(!X) return h+'<div class="card soon">'+t('loading')+'</div></main>';
+  h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['sched','📤 '+xmT('tSched')],['hours','⏱ '+xmT('tHours')]].map(function(x){
+    return '<button class="chip'+(tab===x[0]?' on':'')+'" onclick="S.xmTab=\''+x[0]+'\';render()">'+x[1]+'</button>'; }).join('')+'</div>';
+  if(tab==='plan') return h+xmPlanHtml()+'</main>';
+  if(tab==='sched') return h+xmSchedHtml()+'</main>';
+  if(tab==='hours') return h+xmHoursHtml()+'</main>';
+  return h+xmPeopleHtml()+'</main>';
+}
+function xmTotals(p){ var X=S.xm, paid=0, pay=0, n=0; X.days.forEach(function(d){ var v=xmBill(p,d); if(v>0){ var pd=Math.round(v*0.97*100)/100; paid+=pd; pay+=Math.round(pd*X.rate); n++; } }); return {days:n,paid:paid,pay:pay}; }
+function xmPeopleHtml(){
+  var X=S.xm, P=X.people.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }), E=S.xmEdit;
+  var form='<div class="card"><div class="cardh"><h2>'+(E&&E.row?'✏️ '+esc(xmT('edit'))+' – '+esc(E.name):'➕ '+esc(xmT('add')))+'</h2></div><form class="f" onsubmit="return false">'+
+    '<label>'+esc(xmT('name'))+'<input id="xm_name" value="'+esc(E?E.name:'')+'"></label>'+
+    '<label>'+esc(xmT('num'))+'<input id="xm_id" placeholder="TH1_8801_0000@wh1.rohlik.cz" value="'+esc(E?E.id:'')+'"></label>'+
+    '<label>'+esc(xmT('grp'))+ofSel('xm_grp',[['','–'],'Komp','Exp'],E?E.group:'Komp')+'</label>'+
+    '<label>'+esc(xmT('phone'))+'<input id="xm_phone" placeholder="+420 …" value="'+esc(E?E.phone:'')+'"></label>'+
+    '<div style="display:flex;gap:8px;align-items:end"><button class="btn dark" onclick="xmSave()"'+(S.xmBusy?' disabled':'')+'>'+esc(xmT('save'))+'</button>'+(E?'<button class="btn" onclick="S.xmEdit=null;render()">'+esc(xmT('cancel'))+'</button>':'')+'</div></form></div>';
+  var ticked=P.filter(function(p){ return p.stays&&!/^moved/i.test(p.status); });
+  var rows=P.map(function(p){ var T=xmTotals(p), moved=/^moved/i.test(p.status), left=/^left/i.test(p.status);
+    return '<tr style="'+(moved||left?'opacity:.55':'')+'"><td><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+(p.phone?' · '+esc(p.phone):'')+'</div></td><td>'+esc(p.group||'–')+'</td>'+
+      '<td class="n">'+T.days+'</td><td class="n">'+xmF(T.paid)+'</td><td class="n"><b>'+xmKc(T.pay)+'</b></td>'+
+      '<td style="text-align:center">'+(moved?'✓':'<input type="checkbox" style="width:18px;height:18px"'+(p.stays?' checked':'')+' onchange="xmRun(\'setXmasFlag\',['+p.row+',\'stays\',this.checked])" aria-label="'+esc(xmT('stays'))+'">')+'</td>'+
+      '<td>'+esc(moved?p.status:left?xmT('left'):xmT('active'))+'</td>'+
+      '<td style="white-space:nowrap">'+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
+        '<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="xmRun(\'setXmasFlag\',['+p.row+',\'status\',\''+(left?'Active':'Left')+'\'])">'+esc(left?xmT('markActive'):xmT('markLeft'))+'</button>')+'</td></tr>'; }).join('');
+  var tot=P.reduce(function(a,p){ var T=xmTotals(p); a.paid+=T.paid; a.pay+=T.pay; return a; },{paid:0,pay:0});
+  return form+'<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>🎄 '+esc(xmT('xm'))+' · '+xmActive().length+' '+esc(xmT('active')).toLowerCase()+'</h2>'+
+    '<button class="btn dark" style="margin-left:auto"'+(ticked.length&&!S.xmBusy?'':' disabled')+' onclick="xmMove()">➡ '+esc(xmT('move'))+' ('+ticked.length+')</button></div>'+
+    (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(xmT('grp'))+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th><th>'+esc(xmT('stays'))+'</th><th>'+esc(xmT('status'))+'</th><th></th></tr>'+rows+
+      '<tr style="font-weight:700;background:var(--soft)"><td colspan="3">'+esc(xmT('total'))+' ('+esc(xmT('whole'))+')</td><td class="n">'+xmF(tot.paid)+'</td><td class="n">'+xmKc(tot.pay)+'</td><td colspan="3"></td></tr></table></div>'
+      :'<div class="muted" style="padding:10px 16px 16px">'+esc(xmT('none'))+'</div>')+'</div>';
+}
+function xmSave(){ var E=S.xmEdit, p={row:E&&E.row||0,name:ofV('xm_name').trim(),id:ofV('xm_id').trim(),group:ofV('xm_grp'),phone:ofV('xm_phone').trim()};
+  xmRun('saveXmasPerson',[p],function(){ S.xmEdit=null; toast(xmT('saved')); }); }
+function xmMove(){ var L=S.xm.people.filter(function(p){ return p.stays&&!/^moved/i.test(p.status); }); if(!L.length) return;
+  if(!confirm(xmT('moveQ').replace('{n}',L.length))) return;
+  xmRun('moveXmasToNormal',[L.map(function(p){ return p.row; })],function(x){ toast((x.done||[]).join(', ')); S.of=null; }); }
+/* plan grid */
+function xmPlanHtml(){
+  var X=S.xm, A=xmActive().sort(function(a,b){ return a.name.localeCompare(b.name); }), today=ofToday();
+  if(!A.length) return '<div class="card soon">'+esc(xmT('none'))+'</div>';
+  var wd=function(iso){ var p=iso.split('-'); return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{weekday:'short'}); };
+  var head='<tr><th style="position:sticky;left:0;background:var(--card,#fff);z-index:2">'+t('name')+'</th>'+X.days.map(function(d){ return '<th style="text-align:center;font-size:11px;'+(d===today?'background:#fff4c2;color:#141823':'')+'">'+esc(wd(d))+'<br>'+esc(xmDM(d))+'</th>'; }).join('')+'</tr>';
+  var rows=A.map(function(p,pi){ return '<tr><td style="position:sticky;left:0;background:var(--card,#fff);z-index:1;white-space:nowrap"><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+' · '+esc(p.group||'–')+'</div></td>'+
+    X.days.map(function(d){ var v=xmCell(p,d), sh=xmShift(v), bg=sh?sh.bg:(v==='-'?'#e8e8e8':v?'#fff4c2':''), fg=sh?sh.fg:'#141823';
+      return '<td style="padding:2px"><button onclick="S.xmCell={p:'+pi+',d:\''+d+'\'};render()" style="width:58px;min-height:30px;border-radius:6px;border:1px solid var(--line);font-size:11px;font-weight:700;cursor:pointer;background:'+(bg||'transparent')+';color:'+(bg?fg:'inherit')+'">'+esc(v?String(v).replace(/_(komp|exp)$/i,''):'')+'</button></td>'; }).join('')+'</tr>'; }).join('');
+  S.xmPlanList=A;
+  return '<div class="card"><div class="cardh"><div class="muted" style="font-size:13px">'+esc(xmT('planLead'))+'</div></div><div class="scroll"><table>'+head+rows+'</table></div></div>'+xmPopHtml();
+}
+function xmPopHtml(){
+  var C=S.xmCell; if(!C) return ''; var p=(S.xmPlanList||[])[C.p]; if(!p) return '';
+  var g=String(p.group||'').toLowerCase(), L=(S.xm.shifts||[]).filter(function(x){ return !g||x.group===g; });
+  var cur=xmCell(p,C.d);
+  return '<div class="pback" onclick="S.xmCell=null;render()"></div><div class="card pop" style="position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:30;max-width:520px;width:94vw">'+
+    '<div class="cardh"><div><h2>'+esc(p.name)+'</h2><div class="muted" style="font-size:13px">'+esc(p.th)+' · '+esc(ofD(C.d))+' · '+t('now')+': <b>'+esc(cur||'—')+'</b></div></div><button class="btn" style="margin-left:auto" onclick="S.xmCell=null;render()">✕</button></div>'+
+    '<div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:12px"><div class="chips">'+L.map(function(x){ return '<button class="sb'+(cur===x.code?' on':'')+'" style="background:'+esc(x.bg||'#fff')+';color:'+esc(x.fg||'#141823')+'" title="'+esc(x.time||'')+'" onclick="xmSetCell(\''+esc(x.code)+'\')">'+esc(x.code)+'</button>'; }).join('')+'</div>'+
+    '<div class="chips"><button class="chip" onclick="xmSetCell(\'-\')">– '+esc(xmT('dayOff'))+'</button><button class="chip" onclick="xmSetCell(\'\')">'+esc(xmT('clear'))+'</button></div></div></div>';
+}
+function xmSetCell(v){ var C=S.xmCell, p=(S.xmPlanList||[])[C.p]; if(!p||S.xmBusy) return; S.xmCell=null; xmRun('saveXmasCell',[p.id,C.d,v],function(){ toast(xmT('saved')); }); }
+/* schedule text */
+function xmSchedLines(iso,lang){
+  var ua=lang==='uk', dt=dtDay(iso), day=(ua?DT_UA_DAYS:DT_EN_DAYS)[dt.getDay()], A=xmActive(), L=[];
+  L.push((ua?'🎄 Різдвяні працівники – Розклад на ':'🎄 Christmas workers – Schedule for ')+day+'('+iso.split('-').reverse().join('.')+')');
+  [['komp',ua?'КОМПЛЕКТАЦІЯ':'KOMPLETACE'],['exp',ua?'ЛОГІСТИКА':'LOGISTIKA']].forEach(function(g){
+    var blocks=(S.xm.shifts||[]).filter(function(x){ return x.group===g[0]; }).map(function(x){ var ws=A.filter(function(p){ return xmCell(p,iso)===x.code; }); return ws.length?{x:x,ws:ws}:null; }).filter(Boolean);
+    if(!blocks.length) return; L.push(''); L.push(g[1]);
+    blocks.forEach(function(b){ L.push(''); L.push(b.x.code.split('_')[0]+(b.x.time?'('+b.x.time+')':'')); b.ws.forEach(function(p){ L.push(p.name+' TH '+String(p.th).replace(/^TH_/,'')); }); });
+  });
+  var other=A.filter(function(p){ var v=xmCell(p,iso); return v&&!xmShift(v)&&v!=='-'; });
+  if(other.length){ L.push(''); other.forEach(function(p){ L.push(p.name+' TH '+String(p.th).replace(/^TH_/,'')+' – '+xmCell(p,iso)); }); }
+  var off=A.filter(function(p){ return xmCell(p,iso)==='-'; });
+  if(off.length){ L.push(''); L.push(ua?'Вихідні':'Days off'); off.forEach(function(p){ L.push(p.name+' TH '+String(p.th).replace(/^TH_/,'')); }); }
+  return L; }
+function xmSchedHtml(){
+  var X=S.xm, d=S.xmSD||xmIsoAdd(ofToday(),1); if(d<X.from) d=X.from; if(d>X.to) d=X.to; S.xmSD=d;
+  var lg=dtSchedLang(), L=lg==='both'?xmSchedLines(d,'en').concat(['','— — —','']).concat(xmSchedLines(d,'uk')):xmSchedLines(d,lg);
+  S.xmSchedTxt=L.join('\n');
+  return '<div class="card"><div style="padding:12px 16px;color:#fff;background:#1f6f43;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>📤 '+esc(xmT('tSched'))+'</b>'+
+    '<input type="date" value="'+d+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmSD=this.value;render()" style="margin-left:auto">'+
+    '<div class="chips">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+'" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div></div>'+
+    '<pre style="margin:0;padding:14px 16px;white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.45;max-height:520px;overflow:auto">'+esc(S.xmSchedTxt)+'</pre>'+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="fxCopy(S.xmSchedTxt)">'+esc(xmT('copy'))+'</button></div></div>';
+}
+/* hours & pay */
+function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); }); }
+function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;
+  var L=['🎄 '+xmT('xm')+' – '+iso.split('-').reverse().join('.')+' (−3 %, '+X.rate+' Kč/h)'];
+  R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push((i+1)+'. '+r.p.name+' TH '+String(r.p.th).replace(/^TH_/,'')+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'); });
+  L.push(xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč'); return L.join('\n'); }
+function xmHoursHtml(){
+  var X=S.xm, d=S.xmHD||xmDefDay(); S.xmHD=d; var R=xmDayRows(d), tp=0, tb=0, tk=0;
+  R.forEach(function(r){ tb+=r.b; tp+=r.paid; tk+=r.pay; });
+  S.xmDayTxt=xmDayText(d);
+  var day='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>⏱ '+esc(xmT('tHours'))+'</h2>'+
+    '<label style="margin-left:auto;display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('date'))+' <input type="date" value="'+d+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmHD=this.value;render()"></label>'+
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('rate'))+' <input type="number" value="'+X.rate+'" min="1" style="width:80px" onchange="xmRun(\'setXmasRate\',[this.value])"></label></div>'+
+    '<div class="muted" style="font-size:12px;padding:0 16px 8px">'+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–')+'</div>'+
+    (R.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th class="n">'+esc(xmT('worked'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th></tr>'+
+      R.map(function(r){ return '<tr><td><b>'+esc(r.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(r.p.th)+'</span></td><td class="n">'+xmF(r.b)+'</td><td class="n">'+xmF(r.paid)+'</td><td class="n"><b>'+xmKc(r.pay)+'</b></td></tr>'; }).join('')+
+      '<tr style="font-weight:700;background:var(--soft)"><td>'+esc(xmT('total'))+' · '+R.length+' '+esc(xmT('people'))+'</td><td class="n">'+xmF(tb)+'</td><td class="n">'+xmF(tp)+'</td><td class="n">'+xmKc(tk)+'</td></tr></table></div>'
+      :'<div class="muted" style="padding:6px 16px 14px">'+esc(xmT('noHours'))+'</div>')+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark"'+(R.length?'':' disabled')+' onclick="fxCopy(S.xmDayTxt)">'+esc(xmT('copy'))+'</button></div></div>';
+  var P=(X.people||[]).map(function(p){ var T=xmTotals(p); return T.days?{p:p,T:T}:null; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); });
+  var wp=0, wk=0; P.forEach(function(x){ wp+=x.T.paid; wk+=x.T.pay; });
+  var whole='<div class="card"><div class="cardh"><h2>🧾 '+esc(xmT('whole'))+' '+esc(xmDM(X.from))+' – '+esc(ofD(X.to))+'</h2></div>'+
+    (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th></tr>'+
+      P.map(function(x){ return '<tr><td><b>'+esc(x.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(x.p.th)+'</span></td><td class="n">'+x.T.days+'</td><td class="n">'+xmF(x.T.paid)+'</td><td class="n"><b>'+xmKc(x.T.pay)+'</b></td></tr>'; }).join('')+
+      '<tr style="font-weight:700;background:var(--soft)"><td colspan="2">'+esc(xmT('total'))+'</td><td class="n">'+xmF(wp)+'</td><td class="n">'+xmKc(wk)+'</td></tr></table></div>':'<div class="muted" style="padding:6px 16px 14px">'+esc(xmT('noHours'))+'</div>')+'</div>';
+  return day+whole;
+}
+/* Home: banner card with yesterday's numbers */
+function xmHomeHtml(){
+  var X=S.xm; if(X===undefined){ S.xm=null; xmLoad(); return ''; }
+  var inSeason=ofToday()>='2026-12-01'&&ofToday()<='2027-01-31';
+  if(!X) return inSeason?'<div class="card" style="padding:14px 18px;margin-bottom:14px">🎄 '+esc(xmT('xm'))+' · '+t('loading')+'</div>':'';
+  if(!inSeason&&!xmActive().length) return '';
+  var d=xmDefDay(), R=xmDayRows(d), tp=0, tk=0; R.forEach(function(r){ tp+=r.paid; tk+=r.pay; });
+  return '<button class="card" onclick="go(\'xmas\')" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;width:100%;text-align:left;cursor:pointer;padding:14px 18px;margin:0 0 14px;background:linear-gradient(90deg,#1f6f43,#2e8b57);color:#fff;border:0">'+
+    '<span style="font-size:30px">🎄</span><span style="flex:1;min-width:200px"><b style="font-size:18px">'+esc(xmT('xm'))+'</b><br><span style="opacity:.9;font-size:13px">'+xmActive().length+' '+esc(xmT('active')).toLowerCase()+' · '+esc(xmT('tPlan'))+' · '+esc(xmT('tSched'))+' · '+esc(xmT('tHours'))+'</span></span>'+
+    '<span style="font-size:13px;opacity:.95">'+esc(ofD(d))+': <b>'+R.length+'</b> '+esc(xmT('people'))+' · <b>'+xmF(tp)+'</b> h · <b>'+xmKc(tk)+'</b> Kč</span><span style="background:#fff;color:#1f6f43;border-radius:999px;padding:6px 14px;font-weight:700">'+esc(xmT('open'))+' →</span></button>';
+}
+/* hook into the app */
+var xm_render=render; render=function(){ if(S.page==='xmas'){ renderChrome(); document.getElementById('view').innerHTML=xmHtml(); return; } xm_render(); };
+var xm_go=go; go=function(p){ xm_go(p); if(p==='xmas'&&!S.xm) xmLoad(); };
+var xm_refresh=refresh; refresh=function(){ if(S.page==='xmas'){ xmLoad(); return; } if(S.page==='home') xmLoad(); xm_refresh(); };
+var xm_chrome=renderChrome; renderChrome=function(){ xm_chrome(); if(S.page==='xmas'){ var c=document.getElementById('crumb'); if(c) c.innerHTML='<button onclick="go(\'home\')">'+ict('home')+'</button>›<b>🎄 '+esc(xmT('xm'))+'</b>'; } };
+var xm_home=homeHtml; homeHtml=function(){ var h=xm_home(), b=xmHomeHtml(); return b?h.replace('<div class="tiles">',b+'<div class="tiles">'):h; };
+/* ===== 🎁 Recruitment bonuses: people who came through Teja or a worker's recommendation – 200 h and 600 h ===== */
+var BN_TX={
+ en:{bonus:'Bonuses',lead:'People who joined through you or on a worker’s recommendation. When they reach 200 h and 600 h (Total worked in Data), tell the office – the bonus goes into your salary (or to the worker who recommended). People sent by the office are not tracked.',
+  src:'Came through',me:'Me (Teja)',rec:'Recommended by a worker',office:'Office',recBy:'Recommended by',recPh:'Name of the worker',joined:'Joined',total:'Total worked',reached:'reached',left:'h to go',reported:'Reported',report:'Mark as reported',undo:'Undo',
+  due:'To report to the office',dueN:'{n} bonus(es) to report',msgH:'Message for the office',copy:'Copy message',none:'Nobody in the list yet. Choose “Me” or “Recommended by” when you add a new person.',add:'Add someone to the list',
+  addNote:'For a person who is already working (added before this list existed).',save:'Save',remove:'Remove',sure:'Remove from the bonus list?',active:'Active',gone:'Left',lastData:'Data has hours up to',all:'All',open:'Open',status:'Status'},
+ cs:{bonus:'Bonusy',lead:'Lidé, kteří přišli přes vás nebo na doporučení pracovníka. Když dosáhnou 200 h a 600 h (Total worked v Data), oznamte to kanceláři – bonus se přidá do vaší mzdy (nebo pracovníkovi, který doporučil). Lidé od kanceláře se nesledují.',
+  src:'Přišel přes',me:'Mě (Teja)',rec:'Doporučení pracovníka',office:'Kancelář',recBy:'Doporučil(a)',recPh:'Jméno pracovníka',joined:'Nástup',total:'Odpracováno celkem',reached:'dosaženo',left:'h zbývá',reported:'Oznámeno',report:'Označit jako oznámené',undo:'Zpět',
+  due:'K oznámení kanceláři',dueN:'{n} bonus(ů) k oznámení',msgH:'Zpráva pro kancelář',copy:'Kopírovat zprávu',none:'Zatím nikdo. Při přidání nového člověka zvolte „Mě“ nebo „Doporučil(a)“.',add:'Přidat do seznamu',
+  addNote:'Pro člověka, který už pracuje (přidaný před vznikem seznamu).',save:'Uložit',remove:'Odebrat',sure:'Odebrat ze seznamu bonusů?',active:'Aktivní',gone:'Odešel',lastData:'Data mají hodiny do',all:'Vše',open:'Otevřít',status:'Stav'},
+ uk:{bonus:'Бонуси',lead:'Люди, які прийшли через вас або за рекомендацією працівника. Коли вони досягнуть 200 год і 600 год (Total worked у Data), повідомте офіс – бонус додається до вашої зарплати (або працівнику, який порекомендував). Людей від офісу не відстежуємо.',
+  src:'Прийшов через',me:'Мене (Teja)',rec:'Рекомендація працівника',office:'Офіс',recBy:'Рекомендував(ла)',recPh:'Ім’я працівника',joined:'Початок',total:'Всього відпрацьовано',reached:'досягнуто',left:'год залишилось',reported:'Повідомлено',report:'Позначити як повідомлене',undo:'Скасувати',
+  due:'Повідомити офіс',dueN:'{n} бонус(и) повідомити',msgH:'Повідомлення для офісу',copy:'Копіювати повідомлення',none:'Поки нікого. Обирайте «Мене» або «Рекомендував(ла)», коли додаєте нову людину.',add:'Додати до списку',
+  addNote:'Для людини, яка вже працює (додана до появи цього списку).',save:'Зберегти',remove:'Видалити',sure:'Видалити зі списку бонусів?',active:'Активний',gone:'Пішов',lastData:'У Data є години до',all:'Усі',open:'Відкрити',status:'Статус'}};
+function bnT(k){ var L=BN_TX[S.lang]||BN_TX.en; return L[k]!==undefined?L[k]:(BN_TX.en[k]||k); }
+ICONS.bonus='🎁'; T.en.bonus='Bonuses'; T.cs.bonus='Bonusy'; T.uk.bonus='Бонуси';
+if(OF_PAGES.indexOf('bonus')<0) OF_PAGES.push('bonus');
+function bnLoad(){ google.script.run.withSuccessHandler(function(r){ S.bn=r; if(S.page==='bonus'||S.page==='home') render(); }).withFailureHandler(function(e){ if(S.page==='bonus') fail(e); }).getBonuses(); }
+function bnRun(fn,args,ok){ S.bnBusy=1; render(); var r=google.script.run.withSuccessHandler(function(x){ S.bnBusy=0; if(x&&x.people) S.bn=x; if(ok) ok(x); render(); }).withFailureHandler(function(e){ S.bnBusy=0; render(); fail(e); }); r[fn].apply(r,args); }
+function bnDue(){ var out=[]; ((S.bn&&S.bn.people)||[]).forEach(function(p){ [200,600].forEach(function(m){ if(p.reached[m]&&!p.reported[m]) out.push({p:p,m:m}); }); }); return out; }
+function bnWho(p,l){ var X=BN_MSG[l]||BN_MSG.en; return p.src==='me'?X.byMe:X.byRec.replace('{n}',p.rec||'?'); }
+var BN_MSG={
+ en:{h:'Rohlík Chrášťany – recruitment bonus',ask:'Hello, these people have reached the hours for the recruitment bonus:',line:'{i}. {name} ({th}) – {m} h reached on {d} – {who}',byMe:'joined through me (Teja, coordinator)',byRec:'recommended by {n}',thanks:'Please add the bonus. Thank you.'},
+ cs:{h:'Rohlík Chrášťany – bonus za nábor',ask:'Dobrý den, tito lidé dosáhli hodin pro bonus za nábor:',line:'{i}. {name} ({th}) – {m} h dosaženo {d} – {who}',byMe:'nastoupil(a) přese mě (Teja, koordinátor)',byRec:'doporučil(a) {n}',thanks:'Prosím o přidání bonusu. Děkuji.'},
+ uk:{h:'Rohlík Chrášťany – бонус за набір',ask:'Добрий день, ці люди досягли годин для бонусу за набір:',line:'{i}. {name} ({th}) – {m} год досягнуто {d} – {who}',byMe:'прийшов(ла) через мене (Teja, координатор)',byRec:'рекомендував(ла) {n}',thanks:'Прошу додати бонус. Дякую.'}};
+function bnMsg(items){ var l=(S.om&&S.om.lang)||(function(){ try{ return localStorage.getItem('tho.msglang')||S.lang; }catch(e){ return S.lang; } })(), X=BN_MSG[l]||BN_MSG.en;
+  return X.h+'\n'+X.ask+'\n'+items.map(function(x,i){ return X.line.replace('{i}',i+1).replace('{name}',x.p.name).replace('{th}',x.p.th).replace('{m}',x.m).replace('{d}',String(x.p.reached[x.m]).split('-').reverse().join('.')).replace('{who}',bnWho(x.p,l)); }).join('\n')+'\n'+X.thanks; }
+function bnBar(p,m){ var pct=Math.max(0,Math.min(100,(p.total||0)/m*100));
+  if(p.reached[m]) return p.reported[m]?ofPill('✓ '+bnT('reported')+' '+ofD(p.reported[m]),'#e6f4ea','#1e6b35'):ofPill('🎁 '+bnT('reached')+' '+ofD(p.reached[m]),'#fff4c2','#7a5a00');
+  return '<div style="min-width:110px"><div style="height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#2e8b57"></div></div><div class="muted" style="font-size:11px">'+xmF(Math.max(0,m-(p.total||0)))+' '+bnT('left')+'</div></div>'; }
+function bnHtml(){
+  var h='<main><div><h1>'+ict('bonus')+'</h1><p class="lead">'+esc(bnT('lead'))+'</p></div>', B=S.bn;
+  if(!B) return h+'<div class="card soon">'+t('loading')+'</div></main>';
+  var due=bnDue();
+  if(due.length){ S.bnMsgTxt=bnMsg(due);
+    h+='<div class="card" style="border-color:#f5c58a"><div class="cardh"><h2>🎁 '+esc(bnT('due'))+' · '+due.length+'</h2></div>'+
+      '<textarea class="inp" readonly rows="'+Math.min(10,due.length+4)+'" style="margin:0 16px;width:calc(100% - 32px);font-family:inherit;white-space:pre">'+esc(S.bnMsgTxt)+'</textarea>'+
+      '<div style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark" onclick="fxCopy(S.bnMsgTxt)">📋 '+esc(bnT('copy'))+'</button><button class="btn"'+(S.bnBusy?' disabled':'')+' onclick="bnRun(\'markBonus\',[bnDue().map(function(x){return {row:x.p.row,mark:x.m};}),true])">✓ '+esc(bnT('report'))+'</button></div></div>'; }
+  var P=B.people.slice().sort(function(a,b){ return (b.total||0)-(a.total||0); });
+  var rows=P.map(function(p){ var gone=!/^active$/i.test(p.status);
+    var und=function(m){ return p.reported[m]?' <button class="btn" style="min-height:24px;padding:0 8px;font-size:11px" onclick="bnRun(\'markBonus\',[[{row:'+p.row+',mark:'+m+'}],false])">'+esc(bnT('undo'))+'</button>':''; };
+    return '<tr style="'+(gone?'opacity:.6':'')+'"><td><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+' · '+esc(gone?bnT('gone'):bnT('active'))+'</div></td>'+
+      '<td>'+(p.src==='me'?'🙋 '+esc(bnT('me')):'🤝 '+esc(p.rec||'?'))+'</td><td>'+esc(ofD(p.joined))+'</td><td class="n"><b>'+xmF(p.total||0)+'</b></td>'+
+      '<td>'+bnBar(p,200)+und(200)+'</td><td>'+bnBar(p,600)+und(600)+'</td>'+
+      '<td><button class="btn" style="min-height:26px;padding:2px 8px;font-size:12px" onclick="if(confirm(bnT(\'sure\')))bnRun(\'saveBonus\',['+p.row+',{remove:true}])">'+esc(bnT('remove'))+'</button></td></tr>'; }).join('');
+  h+='<div class="card"><div class="cardh"><h2>'+ict('bonus')+' · '+P.length+'</h2><span class="muted" style="margin-left:auto;font-size:12px">'+esc(bnT('lastData'))+' '+esc(ofD(B.lastData)||'–')+'</span></div>'+
+    (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(bnT('src'))+'</th><th>'+esc(bnT('joined'))+'</th><th class="n">'+esc(bnT('total'))+'</th><th>200 h</th><th>600 h</th><th></th></tr>'+rows+'</table></div>'
+      :'<div class="muted" style="padding:6px 16px 14px">'+esc(bnT('none'))+'</div>')+'</div>';
+  // add someone already working
+  var A=S.of?ofActive().filter(function(p){ return !B.people.some(function(x){ return x.th.toUpperCase()===p.th.toUpperCase(); }); }).sort(function(a,b){ return a.name.localeCompare(b.name); }):[];
+  h+='<div class="card"><div class="cardh"><div><h2>➕ '+esc(bnT('add'))+'</h2><div class="muted" style="font-size:13px">'+esc(bnT('addNote'))+'</div></div></div><form class="f" onsubmit="return false">'+
+    '<label>'+t('name')+'<select id="bn_p"><option value="">–</option>'+A.map(function(p,i){ return '<option value="'+i+'">'+esc(p.name)+' · '+esc(p.th)+'</option>'; }).join('')+'</select></label>'+
+    '<label>'+esc(bnT('src'))+bnSrcSel('bn_src','me')+'</label>'+bnRecInput('bn_rec','bn_src','me')+
+    '<div style="display:flex;align-items:end"><button class="btn dark"'+(S.bnBusy?' disabled':'')+' onclick="bnAddOld()">'+esc(bnT('save'))+'</button></div></form></div>';
+  S.bnAddList=A;
+  return h+'</main>';
+}
+function bnSrcSel(id,val,withOffice){ var o=(withOffice?[['office',bnT('office')]]:[]).concat([['me',bnT('me')],['rec',bnT('rec')]]);
+  return '<select id="'+id+'" onchange="var r=document.getElementById(\''+id+'_rw\'); if(r) r.style.display=this.value===\'rec\'?\'\':\'none\'">'+o.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===val?' selected':'')+'>'+esc(x[1])+'</option>'; }).join('')+'</select>'; }
+function bnRecInput(id,srcId,val){ var A=S.of?ofActive():[];
+  return '<label id="'+srcId+'_rw" style="'+(val==='rec'?'':'display:none')+'">'+esc(bnT('recBy'))+'<input id="'+id+'" list="'+id+'_dl" placeholder="'+esc(bnT('recPh'))+'"><datalist id="'+id+'_dl">'+A.map(function(p){ return '<option value="'+esc(p.name+' ('+p.th+')')+'">'; }).join('')+'</datalist></label>'; }
+function bnAddOld(){ var i=ofV('bn_p'); if(i==='') return; var p=S.bnAddList[+i], src=ofV('bn_src'), rec=ofV('bn_rec').trim();
+  if(src==='rec'&&!rec){ toast(bnT('recBy')+'?'); return; }
+  bnRun('addBonusPerson',[{id:p.id,name:p.name,src:src,rec:rec}],function(){ toast(bnT('save')+' ✓'); }); }
+/* New person form: "Came through" (Office by default) */
+var bn_ppForm=ppForm; ppForm=function(){ var h=bn_ppForm();
+  var box='<label>'+esc(bnT('src'))+bnSrcSel('np_src','office',true)+'</label>'+bnRecInput('np_rec','np_src','office');
+  return h.replace("<label>"+t('odPhone'),box+"<label>"+t('odPhone')); };
+var bn_ppSave=ppSave; ppSave=function(){
+  var src=ofV('np_src')||'office', rec=(ofV('np_rec')||'').trim();
+  if(src==='rec'&&!rec){ toast(bnT('recBy')+'?'); return; }
+  S.bnNext={src:src,rec:rec}; bn_ppSave(); };
+/* pass the choice to addPerson / rejoinPerson */
+var bn_ofRun=ofRun; ofRun=function(fn,args,ok){ if((fn==='addPerson'||fn==='rejoinPerson')&&S.bnNext&&args&&args[0]){ args[0].src=S.bnNext.src; args[0].rec=S.bnNext.rec; S.bnNext=null; S.bn=undefined; } return bn_ofRun(fn,args,ok); };
+/* Home: a small card when a bonus is waiting to be reported */
+function bnHomeHtml(){ if(S.bn===undefined){ S.bn=null; bnLoad(); return ''; } var d=bnDue(); if(!d.length) return '';
+  return '<button class="card" onclick="go(\'bonus\')" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;cursor:pointer;padding:12px 16px;margin:0 0 14px;background:#fff4c2;color:#141823;border-color:#f5c58a"><span style="font-size:24px">🎁</span><b style="flex:1">'+esc(bnT('dueN').replace('{n}',d.length))+'</b><span class="muted" style="font-size:12px;color:#5b4a2a">'+esc(d.slice(0,4).map(function(x){ return x.p.name+' '+x.m+' h'; }).join(', '))+'</span><span style="font-weight:700">'+esc(bnT('open'))+' →</span></button>'; }
+var bn_render=render; render=function(){ if(S.page==='bonus'){ renderChrome(); document.getElementById('view').innerHTML=bnHtml(); return; } bn_render(); };
+var bn_go=go; go=function(p){ bn_go(p); if(p==='bonus'){ bnLoad(); if(!S.of) loadOffice(); } };
+var bn_refresh=refresh; refresh=function(){ if(S.page==='bonus'){ bnLoad(); return; } bn_refresh(); };
+var bn_home=homeHtml; homeHtml=function(){ var h=bn_home(), b=bnHomeHtml(); return b?h.replace('<div class="tiles">',b+'<div class="tiles">'):h; };
+render();
 </script>
 </body>
 </html>

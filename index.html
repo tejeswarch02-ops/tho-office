@@ -2589,6 +2589,34 @@ var fun_chrome=renderChrome; renderChrome=function(){ fun_chrome();
 var fun_home=homeHtml; homeHtml=function(){ var h=fun_home(); return h.replace(/(<\/h1>(?:<p style="margin:4px 0 0;font-weight:600">[^<]*<\/p>)?)/,'$1<p style="margin:6px 0 0;font-style:italic;opacity:.8">“'+esc(funLine())+'”</p>'); };
 funApplyAccent();
 
+/* ===== 💾 Backup on request, reminder every 14 days ===== */
+var BK_TX={
+ en:{h:'Backup',due:'Time for a backup',never:'No backup yet',ago:'last one {n} days ago',today:'last one today',btn:'Back up now',busy:'Backing up… (about a minute)',done:'Backup done',open:'Open the backup folder',lead:'A copy of THO_Chrášťany and of the newest Uzávěrka file goes into your private Drive folder “THO backups” (the last 8 are kept). The app reminds you every 2 weeks.',last:'Last backup'},
+ cs:{h:'Záloha',due:'Čas na zálohu',never:'Zatím žádná záloha',ago:'poslední před {n} dny',today:'poslední dnes',btn:'Zálohovat teď',busy:'Zálohuji… (asi minutu)',done:'Záloha hotová',open:'Otevřít složku se zálohami',lead:'Kopie THO_Chrášťany a nejnovějšího souboru Uzávěrka jde do vaší soukromé složky na Disku „THO backups“ (drží se posledních 8). Aplikace připomene každé 2 týdny.',last:'Poslední záloha'},
+ uk:{h:'Резервна копія',due:'Час зробити резервну копію',never:'Ще немає копії',ago:'остання {n} дн. тому',today:'остання сьогодні',btn:'Зробити копію зараз',busy:'Створюю копію… (приблизно хвилину)',done:'Копію створено',open:'Відкрити папку з копіями',lead:'Копія THO_Chrášťany та найновішого файлу Uzávěrka йде у вашу приватну папку на Диску «THO backups» (зберігаються останні 8). Застосунок нагадує кожні 2 тижні.',last:'Остання копія'}};
+function bkT(k){ var L=BK_TX[S.lang]||BK_TX.en; return L[k]!==undefined?L[k]:(BK_TX.en[k]||k); }
+function bkState(){ return (S.of&&S.of.backup)||null; }
+function bkDays(){ var b=bkState(); if(!b||!b.last) return null; return Math.floor((Date.now()-new Date(b.last).getTime())/86400000); }
+function bkDue(){ var b=bkState(); if(!b) return false; var d=bkDays(); return d===null||d>=14; }
+function bkAgo(){ var d=bkDays(); return d===null?bkT('never'):d===0?bkT('today'):bkT('ago').replace('{n}',d); }
+function bkStart(){ if(S.bkBusy) return; S.bkBusy=true; render();
+  google.script.run.withSuccessHandler(function(r){ if(S.of) S.of.backup=r; bkPoll(0); }).withFailureHandler(function(e){ S.bkBusy=false; render(); fail(e); }).requestBackup(); }
+function bkPoll(n){ setTimeout(function(){ google.script.run.withSuccessHandler(function(r){ if(S.of) S.of.backup=r;
+    if(!r.pending){ S.bkBusy=false; render(); toast('💾 '+bkT('done')+(r.result?' · '+r.result:'')); funPlay&&funPlay('pop'); return; }
+    if(n<24) bkPoll(n+1); else { S.bkBusy=false; render(); } }).withFailureHandler(function(){ if(n<24) bkPoll(n+1); }).getBackupState(); }, 15000); }
+function bkBtn(){ var b=bkState(), busy=S.bkBusy||(b&&b.pending);
+  return '<button class="btn dark"'+(busy?' disabled':'')+' onclick="bkStart()">'+(busy?'⏳ '+esc(bkT('busy')):'💾 '+esc(bkT('btn')))+'</button>'; }
+function bkHomeHtml(){ var b=bkState(); if(!b||!(bkDue()||S.bkBusy||b.pending)) return '';
+  return '<div class="card" style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;background:#e8f0fe;color:#141823;border-color:#aecbfa">'+
+    '<span style="font-size:22px">💾</span><b style="flex:1;min-width:180px">'+esc(bkT('due'))+' <span style="font-weight:400;font-size:13px">· '+esc(bkAgo())+'</span></b>'+bkBtn()+'</div>'; }
+function bkCardHtml(){ var b=bkState(); if(!b) return '';
+  return '<div class="card"><div class="cardh"><h2>💾 '+esc(bkT('h'))+'</h2></div><div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:10px">'+
+    '<div class="muted" style="font-size:13px">'+esc(bkT('lead'))+'</div>'+
+    '<div>'+esc(bkT('last'))+': <b>'+(b.last?esc(new Date(b.last).toLocaleString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})):'—')+'</b> · '+esc(bkAgo())+(b.result?' <span class="muted" style="font-size:12px">('+esc(b.result)+')</span>':'')+'</div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">'+bkBtn()+(b.url?'<a class="btn" href="'+esc(b.url)+'" target="_blank" rel="noopener">📁 '+esc(bkT('open'))+'</a>':'')+'</div></div></div>'; }
+var bk_home=homeHtml; homeHtml=function(){ var h=bk_home(), c=bkHomeHtml(); return c?h.replace('<div class="tiles">',c+'<div class="tiles">'):h; };
+var bk_render=render; render=function(){ bk_render(); if(S.page==='codes'){ var v=document.getElementById('view'); if(v&&!document.getElementById('bkCard')){ var d=document.createElement('div'); d.id='bkCard'; d.innerHTML=bkCardHtml(); var m=v.querySelector('main'); if(m) m.appendChild(d); } } };
+
 render();
 </script>
 </body>

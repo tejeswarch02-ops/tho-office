@@ -930,7 +930,7 @@ function docsHtml(){
     return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+D.color+'"><b style="font-size:16px">'+t(D.title)+'</b><div style="font-size:12px;opacity:.85">'+t('dtLive')+'</div>'+langs+'</div>'+
       '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+t(D.when+'Live')+(D.key==='adv'&&S.docs.dt.adv?' · '+esc(S.docs.dt.adv.from+' – '+S.docs.dt.adv.to):'')+'</div>'+
       '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+body+'</div>'+
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="docCopy(\''+D.key+'\')">'+t('copyTextB')+'</button>'+'<button class="btn" onclick="loadDocs();toast(t(\'dtReloading\'))">🔄 '+t('refresh')+'</button></div></div>'; }).join('')+'</div></main>';
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="docCopy(\''+D.key+'\')">'+t('copyTextB')+'</button>'+(D.key==='plan'?tgBtn('sched'):'')+'<button class="btn" onclick="loadDocs();toast(t(\'dtReloading\'))">🔄 '+t('refresh')+'</button></div></div>'; }).join('')+'</div></main>';
 }
 function docCopy(k){
   var txt=(docLines(k).lines||[]).map(function(l){return l.t;}).join('\n'), done=function(){ toast(t('copied')); };
@@ -2306,7 +2306,7 @@ function xmPeopleHtml(){
       '<td class="n">'+T.days+'</td><td class="n">'+xmF(T.paid)+'</td><td class="n"><b style="'+(T.pay>=XM_DPP_LIMIT?'color:#c62828':T.pay>=XM_DPP_WARN?'color:#b07d00':'')+'">'+xmKc(T.pay)+(T.pay>=XM_DPP_LIMIT?' ⚠':T.pay>=XM_DPP_WARN?' ●':'')+'</b>'+(T.pay>=XM_DPP_LIMIT&&p.dppSent?'<div class="muted" style="font-size:10px">'+esc(xmT('dpTold'))+'</div>':'')+'</td>'+
       '<td style="text-align:center">'+(moved?'✓':'<input type="checkbox" style="width:18px;height:18px"'+(p.stays?' checked':'')+' onchange="xmRun(\'setXmasFlag\',['+p.row+',\'stays\',this.checked])" aria-label="'+esc(xmT('stays'))+'">')+'</td>'+
       '<td>'+esc(moved?p.status:left?xmT('left'):xmT('active'))+'</td>'+
-      '<td style="white-space:nowrap">'+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
+      '<td style="white-space:nowrap">'+(moved?'':tgXmBtn(p)+' ')+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
         '<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="xmRun(\'setXmasFlag\',['+p.row+',\'status\',\''+(left?'Active':'Left')+'\'])">'+esc(left?xmT('markActive'):xmT('markLeft'))+'</button>')+'</td></tr>'; }).join('');
   var tot=P.reduce(function(a,p){ var T=xmTotals(p); a.paid+=T.paid; a.pay+=T.pay; return a; },{paid:0,pay:0});
   return form+'<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>🎄 '+esc(xmT('xm'))+' · '+xmActive().length+' '+esc(xmT('active')).toLowerCase()+'</h2>'+
@@ -2421,15 +2421,15 @@ function xmDocsHtml(){
   var X=S.xm, sd=S.xmSD=xmClamp(S.xmSD||xmIsoAdd(ofToday(),1)), od=S.xmOD=xmClamp(S.xmOD||xmDefDay()), lg=dtSchedLang();
   var SL=lg==='both'?xmSchedDoc(sd,'en').concat([{t:''},{t:'— — —'},{t:''}]).concat(xmSchedDoc(sd,'uk')):xmSchedDoc(sd,lg);
   var OL=xmOfficeDoc(od);
-  S.xmSchedTxt=SL.map(function(l){ return l.t; }).join('\n'); S.xmOffTxt=OL.map(function(l){ return l.t; }).join('\n');
-  var card=function(color,title,sub,ctrl,L,copy,dis){ return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+color+';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">'+title+'</b>'+ctrl+'</div>'+
+  S.xmSchedTxt=SL.map(function(l){ return l.t; }).join('\n'); S.xmSchedL=SL; S.xmOffTxt=OL.map(function(l){ return l.t; }).join('\n');
+  var card=function(color,title,sub,ctrl,L,copy,dis,extra){ return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+color+';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">'+title+'</b>'+ctrl+'</div>'+
     '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+sub+'</div>'+
     '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+xmDocBody(L)+'</div>'+
-    '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark"'+(dis?' disabled':'')+' onclick="fxCopy('+copy+')">'+esc(xmT('copy'))+'</button></div></div>'; };
+    '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(dis?' disabled':'')+' onclick="fxCopy('+copy+')">'+esc(xmT('copy'))+'</button>'+(extra||'')+'</div></div>'; };
   var date=function(v,key){ return '<input type="date" value="'+v+'" min="'+X.from+'" max="'+X.to+'" onchange="S.'+key+'=this.value;render()" style="margin-left:auto">'; };
   var langs='<div class="chips">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+'" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>';
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+
-    card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false)+
+    card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false,tgBtn('xmas'))+
     card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+
     xmAccCard()+xmDppCard()+'</div>';
 }
@@ -2482,6 +2482,51 @@ function xmDppCard(){ var D=xmDpp(), list=D.todo;
     (told.length?'<div class="muted" style="margin-top:6px;font-size:12px">✓ '+esc(xmT('dpTold'))+': '+esc(told.map(function(x){ return x.p.name+' ('+x.p.dppSent+')'; }).join(', '))+'</div>':'')+'</div>'+
     '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(list.length?'':' disabled')+' onclick="fxCopy(S.xmDppTxt)">'+esc(xmT('copy'))+'</button>'+
     '<button class="btn"'+(list.length&&!S.xmBusy?'':' disabled')+' onclick="xmRun(\'setXmasDppSent\',[S.xmDppRows,true],function(){ toast(xmT(\'dpDone\')); })">✓ '+esc(xmT('dpMark'))+'</button></div></div>'; }
+/* 10.12.2026: 📣 Telegram – THO Office queues the posts, the bot (THO_CH telegram.gs) sends them within a minute */
+var TG_TX={en:{btn:'Telegram',askSched:'Post tomorrow\'s schedule in Telegram › 📅 Schedule – Workers?',askXmas:'Post this schedule in Telegram › 🎄 Schedule – Christmas?',queued:'📨 Given to the bot – it posts within a minute',sent:'✓ Posted in Telegram',err:'Telegram: ',noBot:'The bot is not connected yet',link:'Telegram link',linkCopied:'Link copied – send it to {n}. They open it and press Start.',linked:'Telegram connected',card:'Telegram',bot:'Bot',notConn:'not connected – sheet menu 🤖 Telegram › Set bot token',linkedN:'Connected',notLinked:'Not connected yet',last:'Last posts',none:'–',sched:'Schedule',xmas:'Christmas',wait:'waiting',sentS:'sent',errS:'error',hint:'Workers connect in the worker app › My details › Connect Telegram. Christmas workers: 📲 button on the Christmas People list.'},
+ cs:{btn:'Telegram',askSched:'Zveřejnit zítřejší rozpis v Telegramu › 📅 Rozpis?',askXmas:'Zveřejnit tento rozpis v Telegramu › 🎄 Vánoce?',queued:'📨 Předáno botovi – zveřejní do minuty',sent:'✓ Zveřejněno v Telegramu',err:'Telegram: ',noBot:'Bot ještě není připojen',link:'Odkaz Telegram',linkCopied:'Odkaz zkopírován – pošlete ho {n}. Otevře ho a stiskne Start.',linked:'Telegram propojen',card:'Telegram',bot:'Bot',notConn:'nepřipojen – menu tabulky 🤖 Telegram › Set bot token',linkedN:'Propojeno',notLinked:'Zatím nepropojeno',last:'Poslední příspěvky',none:'–',sched:'Rozpis',xmas:'Vánoce',wait:'čeká',sentS:'odesláno',errS:'chyba',hint:'Pracovníci se propojí v aplikaci › Moje údaje › Propojit Telegram. Vánoční: tlačítko 📲 v seznamu vánočních lidí.'},
+ uk:{btn:'Telegram',askSched:'Опублікувати завтрашній розклад у Telegram › 📅 Розклад?',askXmas:'Опублікувати цей розклад у Telegram › 🎄 Різдво?',queued:'📨 Передано боту – опублікує протягом хвилини',sent:'✓ Опубліковано в Telegram',err:'Telegram: ',noBot:'Бот ще не підключений',link:'Посилання Telegram',linkCopied:'Посилання скопійовано – надішліть його {n}. Відкриває і натискає Start.',linked:'Telegram підключено',card:'Telegram',bot:'Бот',notConn:'не підключено – меню таблиці 🤖 Telegram › Set bot token',linkedN:'Підключено',notLinked:'Ще не підключено',last:'Останні публікації',none:'–',sched:'Розклад',xmas:'Різдво',wait:'очікує',sentS:'надіслано',errS:'помилка',hint:'Працівники підключаються в застосунку › Мої дані › Підключити Telegram. Різдвяні: кнопка 📲 у списку різдвяних.'}};
+function tgT(k){ var L=TG_TX[S.lang]||TG_TX.en; return L[k]||TG_TX.en[k]||k; }
+function tgLoad(cb){ google.script.run.withSuccessHandler(function(x){ S.tg=x; if(cb) cb(x); else render(); }).withFailureHandler(function(){ S.tg={bot:'',queue:[],links:{}}; }).getTgState(); }
+function tgEsc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function tgHtml(L){ return (L||[]).map(function(l){ if(!l.t) return ''; return (/HEADING|TITLE/.test(l.h||'')||l.b)?'<b>'+tgEsc(l.t)+'</b>':tgEsc(l.t); }).join('\n').replace(/\n{3,}/g,'\n\n').trim(); }
+function tgBtn(kind){ return '<button class="btn"'+(S.tgBusy?' disabled':'')+' style="background:#229ED9;color:#fff;border-color:#229ED9" onclick="tgPost(\''+kind+'\')">📨 '+esc(tgT('btn'))+'</button>'; }
+function tgPost(kind){
+  var iso, L;
+  if(kind==='sched'){ var s=S.docs&&S.docs.dt&&S.docs.dt.schedule; if(!s||s.error) return toast(tgT('err')+(s&&s.error||'?')); iso=s.iso; L=docLines('plan').lines; }
+  else { iso=S.xmSD; L=S.xmSchedL; }
+  if(!confirm(tgT(kind==='sched'?'askSched':'askXmas'))) return;
+  S.tgBusy=1; render();
+  google.script.run.withSuccessHandler(function(x){ S.tgBusy=0; S.tg=x; toast(tgT('queued')); render(); tgWatch(x.id,0); })
+    .withFailureHandler(function(e){ S.tgBusy=0; render(); fail(e); }).tgQueueSend(kind, iso, tgHtml(L));
+}
+function tgWatch(id,n){ if(n>12) return; setTimeout(function(){ tgLoad(function(x){ var q=(x.queue||[]).filter(function(r){ return r.id===id; })[0];
+  if(q&&q.status==='sent'){ toast(tgT('sent')+' · '+q.sentAt); if(S.page==='codes') render(); }
+  else if(q&&q.status==='error'){ alertBox(tgT('err')+q.note); }
+  else tgWatch(id,n+1); }); }, 15000); }
+function alertBox(m){ toast('⚠ '+m); }
+function tgXmBtn(p){ var k=String(p.th||'').toUpperCase(), L=S.tg&&S.tg.links&&S.tg.links[k], ok=L&&L.linked&&!L.removed;
+  return '<button class="btn" title="'+esc(ok?tgT('linked'):tgT('link'))+'" style="min-height:28px;padding:2px 8px;font-size:12px'+(ok?';background:#e6f4ea;color:#1e6b34':'')+'" onclick="tgXmLink('+p.row+')">📲'+(ok?' ✓':'')+'</button>'; }
+function tgXmLink(row){ var p=(S.xm.people||[]).filter(function(x){ return x.row===row; })[0]; if(!p) return;
+  google.script.run.withSuccessHandler(function(r){ fxCopy(r.url); setTimeout(function(){ toast(tgT('linkCopied').replace('{n}',p.name)); },400); })
+    .withFailureHandler(fail).tgLinkFor(p.id, p.name, 'xmas'); }
+function tgCardHtml(){
+  var G=S.tg; if(!G) return '<div class="card" style="margin-top:16px;padding:14px 16px">📣 '+t('loading')+'</div>';
+  var act=ofActive().filter(function(p){ return !/coordinator/i.test(p.type||''); }), key=function(id){ var m=String(id).match(/_(\d{3,6})@/); return m?'TH_'+m[1]:''; };
+  var on=act.filter(function(p){ var L=G.links[key(p.id)]; return L&&L.linked&&!L.removed; }), off=act.filter(function(p){ return on.indexOf(p)<0; });
+  var st=function(q){ return q.status==='sent'?'✓ '+tgT('sentS')+' '+q.sentAt:q.status==='error'?'⚠ '+tgT('errS')+': '+q.note:'⏳ '+tgT('wait'); };
+  return '<div class="card" style="margin-top:16px"><div class="cardh"><h2>📣 '+esc(tgT('card'))+'</h2></div><div style="padding:6px 16px 16px;font-size:14px;line-height:1.5">'+
+    '<div>'+esc(tgT('bot'))+': <b>'+(G.bot?'@'+esc(G.bot):'<span style="color:#c62828">'+esc(tgT('notConn'))+'</span>')+'</b></div>'+
+    '<div>'+esc(tgT('linkedN'))+': <b>'+on.length+' / '+act.length+'</b></div>'+
+    (off.length?'<div class="muted" style="font-size:13px">'+esc(tgT('notLinked'))+': '+esc(off.map(function(p){ return p.name; }).join(', '))+'</div>':'')+
+    (G.queue.length?'<div style="margin-top:8px"><b>'+esc(tgT('last'))+'</b><div style="font-size:13px">'+G.queue.slice(0,5).map(function(q){ return esc((q.kind==='xmas'?'🎄 '+tgT('xmas'):'📅 '+tgT('sched'))+' '+q.date+' – ')+esc(st(q)); }).join('<br>')+'</div></div>':'')+
+    '<div class="muted" style="font-size:12px;margin-top:8px">'+esc(tgT('hint'))+'</div></div></div>';
+}
+var tg_render=render; render=function(){
+  if((S.page==='codes'||S.page==='xmas')&&S.tg===undefined){ S.tg=null; tgLoad(); }
+  tg_render();
+  if(S.page==='codes'){ var v=document.getElementById('view'); if(v&&!document.getElementById('tgCard')){ var d=document.createElement('div'); d.id='tgCard'; d.innerHTML=tgCardHtml(); var m=v.querySelector('main'); if(m) m.appendChild(d); } }
+};
 /* hours & pay */
 function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); }); }
 function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;

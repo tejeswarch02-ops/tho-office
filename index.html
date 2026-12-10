@@ -2429,7 +2429,31 @@ function xmDocsHtml(){
   var langs='<div class="chips">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+'" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>';
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+
     card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false)+
-    card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+'</div>';
+    card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+
+    xmAccCard()+'</div>';
+}
+/* 10.12.2026: 🏦 bank accounts of the Christmas workers for the office */
+(function(){ var A={en:{xaTitle:'Bank accounts for the office',xaW:'Christmas workers whose account was not sent to the office yet. Copy, send, then press "Mark as sent".',xaHead:'bank accounts',xaNew:'new',xaAll:'all',xaMark:'Mark as sent',xaSent:'sent',xaNone:'(nothing new to send)',xaMiss:'No account yet',xaAcc:'account',xaShowAll:'Show all',xaShowNew:'Only not sent',xaDone:'Marked as sent'},
+  cs:{xaTitle:'Bankovní účty pro kancelář',xaW:'Vánoční brigádníci, jejichž účet ještě nebyl poslán do kanceláře. Zkopírujte, pošlete a stiskněte „Označit jako odesláno“.',xaHead:'bankovní účty',xaNew:'nové',xaAll:'všechny',xaMark:'Označit jako odesláno',xaSent:'odesláno',xaNone:'(nic nového k odeslání)',xaMiss:'Zatím bez účtu',xaAcc:'účet',xaShowAll:'Zobrazit vše',xaShowNew:'Jen neodeslané',xaDone:'Označeno jako odesláno'},
+  uk:{xaTitle:'Банківські рахунки для офісу',xaW:'Різдвяні працівники, чий рахунок ще не надіслано в офіс. Скопіюйте, надішліть і натисніть «Позначити як надіслано».',xaHead:'банківські рахунки',xaNew:'нові',xaAll:'усі',xaMark:'Позначити як надіслано',xaSent:'надіслано',xaNone:'(нічого нового для надсилання)',xaMiss:'Ще без рахунку',xaAcc:'рахунок',xaShowAll:'Показати всі',xaShowNew:'Лише не надіслані',xaDone:'Позначено як надіслано'}};
+  Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; Object.keys(A[k]).forEach(function(x){ XM_TX[k][x]=A[k][x]; }); }); })();
+function xmAccCard(){
+  var all=S.xmAccAll, P=xmActive().slice().sort(function(a,b){ return a.name.localeCompare(b.name); });
+  var withAcc=P.filter(function(p){ return p.acc; }), list=all?withAcc:withAcc.filter(function(p){ return !p.accSent; }), miss=P.filter(function(p){ return !p.acc; });
+  var num=function(p){ return String(p.th).replace(/^TH_/i,''); };
+  var L=[{t:'🎄 '+xmT('xdTitle')+' – '+xmT('xaHead')+' ('+(all?xmT('xaAll'):xmT('xaNew'))+')',h:'HEADING1'},{t:''}];
+  if(!list.length) L.push({t:xmT('xaNone')});
+  list.forEach(function(p,i){ L.push({t:(i+1)+'. '+p.name+' TH '+num(p)+' – '+xmT('xaAcc')+': '+p.acc}); });
+  S.xmAccTxt=L.map(function(l){ return l.t; }).join('\n'); S.xmAccRows=list.map(function(p){ return p.row; });
+  var sent=withAcc.filter(function(p){ return p.accSent; });
+  return '<div class="card"><div style="padding:12px 16px;color:#fff;background:#6b3fa0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">🏦 '+esc(xmT('xaTitle'))+'</b>'+
+    '<button class="chip" style="margin-left:auto;min-height:26px;padding:2px 10px;font-size:12px;background:rgba(255,255,255,.15);color:#fff" onclick="S.xmAccAll=!S.xmAccAll;render()">'+esc(all?xmT('xaShowNew'):xmT('xaShowAll'))+'</button></div>'+
+    '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+esc(xmT('xaW'))+'</div>'+
+    '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+xmDocBody(L)+
+    (miss.length?'<div style="margin-top:10px;color:#c62828;font-size:13px">⚠ '+esc(xmT('xaMiss'))+': '+esc(miss.map(function(p){ return p.name; }).join(', '))+'</div>':'')+
+    (sent.length&&!all?'<div class="muted" style="margin-top:6px;font-size:12px">✓ '+esc(xmT('xaSent'))+': '+esc(sent.map(function(p){ return p.name+' ('+p.accSent+')'; }).join(', '))+'</div>':'')+'</div>'+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(list.length?'':' disabled')+' onclick="fxCopy(S.xmAccTxt)">'+esc(xmT('copy'))+'</button>'+
+    '<button class="btn"'+(list.filter(function(p){ return !p.accSent; }).length&&!S.xmBusy?'':' disabled')+' onclick="xmRun(\'setXmasAccSent\',[S.xmAccRows,true],function(){ toast(xmT(\'xaDone\')); })">✓ '+esc(xmT('xaMark'))+'</button></div></div>';
 }
 /* hours & pay */
 function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); }); }

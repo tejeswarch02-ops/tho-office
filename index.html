@@ -2282,6 +2282,7 @@ function xmHtml(){
   var X=S.xm, tab=S.xmTab=S.xmTab||'people';
   var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?X.rate:190))+'</p></div>';
   if(!X) return h+'<div class="card soon">'+t('loading')+'</div></main>';
+  h+=xmDppBanner();
   h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['docs','📄 '+xmT('tDocs')],['hours','⏱ '+xmT('tHours')]].map(function(x){
     return '<button class="chip'+(tab===x[0]?' on':'')+'" onclick="S.xmTab=\''+x[0]+'\';render()">'+x[1]+'</button>'; }).join('')+'</div>';
   if(tab==='plan') return h+xmPlanHtml()+'</main>';
@@ -2302,7 +2303,7 @@ function xmPeopleHtml(){
   var ticked=P.filter(function(p){ return p.stays&&!/^moved/i.test(p.status); });
   var rows=P.map(function(p){ var T=xmTotals(p), moved=/^moved/i.test(p.status), left=/^left/i.test(p.status);
     return '<tr style="'+(moved||left?'opacity:.55':'')+'"><td><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+(p.phone?' · '+esc(p.phone):'')+'</div><div style="font-size:11px">'+(p.acc?'🏦 '+esc(p.acc):'<span style="color:#c62828">🏦 '+esc(xmT('noAcc'))+'</span>')+'</div></td><td>'+esc(p.group||'–')+'</td>'+
-      '<td class="n">'+T.days+'</td><td class="n">'+xmF(T.paid)+'</td><td class="n"><b>'+xmKc(T.pay)+'</b></td>'+
+      '<td class="n">'+T.days+'</td><td class="n">'+xmF(T.paid)+'</td><td class="n"><b style="'+(T.pay>=XM_DPP_LIMIT?'color:#c62828':T.pay>=XM_DPP_WARN?'color:#b07d00':'')+'">'+xmKc(T.pay)+(T.pay>=XM_DPP_LIMIT?' ⚠':T.pay>=XM_DPP_WARN?' ●':'')+'</b>'+(T.pay>=XM_DPP_LIMIT&&p.dppSent?'<div class="muted" style="font-size:10px">'+esc(xmT('dpTold'))+'</div>':'')+'</td>'+
       '<td style="text-align:center">'+(moved?'✓':'<input type="checkbox" style="width:18px;height:18px"'+(p.stays?' checked':'')+' onchange="xmRun(\'setXmasFlag\',['+p.row+',\'stays\',this.checked])" aria-label="'+esc(xmT('stays'))+'">')+'</td>'+
       '<td>'+esc(moved?p.status:left?xmT('left'):xmT('active'))+'</td>'+
       '<td style="white-space:nowrap">'+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
@@ -2393,9 +2394,9 @@ function xmSchedHtml(){
     '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="fxCopy(S.xmSchedTxt)">'+esc(xmT('copy'))+'</button></div></div>';
 }
 /* 10.12.2026: 🎄 Docs tab = schedule (same look as the normal Docs schedule) + hours for the office */
-(function(){ var A={en:{acc:'Bank account',noAcc:'bank account missing',tDocs:'Docs',xdSched:'Schedule',xdSchedW:'For the chosen day – copy and send to the group.',xdOff:'Hours for the office',xdOffW:'Hours after −3 % for the chosen day – copy and send to the office.',xdTitle:'Christmas workers',xdHours:'hours',xdAfter:'after −3 %',xdNone:'(nobody has hours on this day yet)'},
-  cs:{acc:'Bankovní účet',noAcc:'chybí bankovní účet',tDocs:'Dokumenty',xdSched:'Rozpis',xdSchedW:'Pro vybraný den – zkopírujte a pošlete do skupiny.',xdOff:'Hodiny pro kancelář',xdOffW:'Hodiny po −3 % za vybraný den – zkopírujte a pošlete do kanceláře.'},
-  uk:{acc:'Банківський рахунок',noAcc:'немає банківського рахунку',tDocs:'Документи',xdSched:'Розклад',xdSchedW:'На вибраний день – скопіюйте й надішліть у групу.',xdOff:'Години для офісу',xdOffW:'Години після −3 % за вибраний день – скопіюйте й надішліть в офіс.'}};
+(function(){ var A={en:{acc:'Bank account',noAcc:'bank account missing',tDocs:'Docs',xdSched:'Schedule',xdSchedW:'For the chosen day – copy and send to the group.',xdOff:'Hours for the office',xdOffW:'Name, bank account, hours after −3 % and amount for the chosen day – copy and send to the office.',xdNoAcc:'no account',xdTitle:'Christmas workers',xdHours:'hours',xdAfter:'after −3 %',xdNone:'(nobody has hours on this day yet)'},
+  cs:{acc:'Bankovní účet',noAcc:'chybí bankovní účet',tDocs:'Dokumenty',xdSched:'Rozpis',xdSchedW:'Pro vybraný den – zkopírujte a pošlete do skupiny.',xdOff:'Hodiny pro kancelář',xdOffW:'Jméno, účet, hodiny po −3 % a částka za vybraný den – zkopírujte a pošlete do kanceláře.',xdNoAcc:'bez účtu'},
+  uk:{acc:'Банківський рахунок',noAcc:'немає банківського рахунку',tDocs:'Документи',xdSched:'Розклад',xdSchedW:'На вибраний день – скопіюйте й надішліть у групу.',xdOff:'Години для офісу',xdOffW:'Ім’я, рахунок, години після −3 % і сума за вибраний день – скопіюйте й надішліть в офіс.',xdNoAcc:'без рахунку'}};
   Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; Object.keys(A[k]).forEach(function(x){ XM_TX[k][x]=A[k][x]; }); }); })();
 function xmClamp(d){ var X=S.xm; if(d<X.from) d=X.from; if(d>X.to) d=X.to; return d; }
 function xmSchedDoc(iso,lang){
@@ -2409,10 +2410,10 @@ function xmSchedDoc(iso,lang){
   L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); A.filter(function(p){ return xmCell(p,iso)==='-'; }).forEach(function(p){ L.push({t:th(p)}); });
   return L; }
 function xmOfficeDoc(iso){ var R=xmDayRows(iso), tp=0, L=[];
-  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+')'}); L.push({t:''});
+  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
-  R.forEach(function(r,i){ tp+=r.paid; L.push({t:(i+1)+'. '+r.p.name+' TH '+String(r.p.th).replace(/^TH_/i,'')+' – '+xmF(r.paid)+' h'}); });
-  if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h',b:1}); }
+  var tk=0; R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'}); });
+  if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
   return L; }
 function xmDocBody(L){ return L.map(function(l,i){ var head=/HEADING|TITLE/.test(l.h); var st=(i===0&&(head||l.b))?'font-size:18px;font-weight:700;margin:0 0 8px':head?'font-size:15px;font-weight:700;margin:12px 0 2px':l.b?'font-weight:700;margin:8px 0 0':'margin:0';
   return l.t?'<p style="'+st+'">'+esc(l.t)+'</p>':'<div style="height:8px"></div>'; }).join(''); }
@@ -2430,7 +2431,7 @@ function xmDocsHtml(){
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+
     card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false)+
     card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+
-    xmAccCard()+'</div>';
+    xmAccCard()+xmDppCard()+'</div>';
 }
 /* 10.12.2026: 🏦 bank accounts of the Christmas workers for the office */
 (function(){ var A={en:{xaTitle:'Bank accounts for the office',xaW:'Christmas workers whose account was not sent to the office yet. Copy, send, then press "Mark as sent".',xaHead:'bank accounts',xaNew:'new',xaAll:'all',xaMark:'Mark as sent',xaSent:'sent',xaNone:'(nothing new to send)',xaMiss:'No account yet',xaAcc:'account',xaShowAll:'Show all',xaShowNew:'Only not sent',xaDone:'Marked as sent'},
@@ -2455,6 +2456,32 @@ function xmAccCard(){
     '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(list.length?'':' disabled')+' onclick="fxCopy(S.xmAccTxt)">'+esc(xmT('copy'))+'</button>'+
     '<button class="btn"'+(list.filter(function(p){ return !p.accSent; }).length&&!S.xmBusy?'':' disabled')+' onclick="xmRun(\'setXmasAccSent\',[S.xmAccRows,true],function(){ toast(xmT(\'xaDone\')); })">✓ '+esc(xmT('xaMark'))+'</button></div></div>';
 }
+/* 10.12.2026: 🎄 DPP limit – whole Christmas period; yellow from 10 000 Kč, red from 12 000 Kč → tell the office (contract change) */
+var XM_DPP_WARN=10000, XM_DPP_LIMIT=12000;
+(function(){ var A={en:{dpTitle:'DPP limit 12 000 Kč',dpW:'Christmas workers over 12 000 Kč in the whole Christmas period – tell the office, the DPP contract must be changed. Copy, send, then press "Office informed".',dpHead:'over 12 000 Kč – DPP contract must be changed',dpTot:'total',dpMark:'Office informed',dpDone:'Marked: office informed',dpNone:'(nobody over 12 000 Kč)',dpNear:'Close to the limit (10 000 Kč+)',dpTold:'office informed',dpBan:'over 12 000 Kč (DPP) – tell the office',dpBanN:'close to 12 000 Kč',dpOpen:'Open Docs'},
+  cs:{dpTitle:'Limit DPP 12 000 Kč',dpW:'Vánoční brigádníci nad 12 000 Kč za celé vánoční období – informujte kancelář, smlouvu DPP je třeba změnit. Zkopírujte, pošlete a stiskněte „Kancelář informována“.',dpHead:'nad 12 000 Kč – nutná změna smlouvy DPP',dpTot:'celkem',dpMark:'Kancelář informována',dpDone:'Označeno: kancelář informována',dpNone:'(nikdo nad 12 000 Kč)',dpNear:'Blízko limitu (10 000 Kč+)',dpTold:'kancelář informována',dpBan:'nad 12 000 Kč (DPP) – informujte kancelář',dpBanN:'blízko 12 000 Kč',dpOpen:'Otevřít Dokumenty'},
+  uk:{dpTitle:'Ліміт DPP 12 000 Kč',dpW:'Різдвяні працівники понад 12 000 Kč за весь різдвяний період – повідомте офіс, договір DPP треба змінити. Скопіюйте, надішліть і натисніть «Офіс повідомлено».',dpHead:'понад 12 000 Kč – треба змінити договір DPP',dpTot:'разом',dpMark:'Офіс повідомлено',dpDone:'Позначено: офіс повідомлено',dpNone:'(ніхто не перевищив 12 000 Kč)',dpNear:'Близько до ліміту (10 000 Kč+)',dpTold:'офіс повідомлено',dpBan:'понад 12 000 Kč (DPP) – повідомте офіс',dpBanN:'близько до 12 000 Kč',dpOpen:'Відкрити документи'}};
+  Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; Object.keys(A[k]).forEach(function(x){ XM_TX[k][x]=A[k][x]; }); }); })();
+function xmDpp(){ var over=[], near=[]; xmActive().forEach(function(p){ var T=xmTotals(p); if(T.pay>=XM_DPP_LIMIT) over.push({p:p,T:T}); else if(T.pay>=XM_DPP_WARN) near.push({p:p,T:T}); });
+  var by=function(a,b){ return b.T.pay-a.T.pay; }; over.sort(by); near.sort(by); return {over:over,near:near,todo:over.filter(function(x){ return !x.p.dppSent; })}; }
+function xmDppBanner(){ var D=xmDpp(); if(!D.todo.length&&!D.near.length) return '';
+  var h='';
+  if(D.todo.length) h+='<div class="card" style="border-left:6px solid #c62828;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><b style="color:#c62828">⚠ '+D.todo.length+' × '+esc(xmT('dpBan'))+'</b><span>'+esc(D.todo.map(function(x){ return x.p.name+' ('+xmKc(x.T.pay)+' Kč)'; }).join(', '))+'</span><button class="btn dark" style="margin-left:auto" onclick="S.xmTab=\'docs\';render();setTimeout(function(){ var e=document.getElementById(\'xmDppCard\'); if(e) e.scrollIntoView({behavior:\'smooth\'}); },50)">'+esc(xmT('dpOpen'))+'</button></div>';
+  if(D.near.length) h+='<div class="card" style="border-left:6px solid #e0a800;padding:10px 16px;margin-bottom:12px"><b style="color:#9a7400">● '+esc(xmT('dpBanN'))+':</b> '+esc(D.near.map(function(x){ return x.p.name+' ('+xmKc(x.T.pay)+' Kč)'; }).join(', '))+'</div>';
+  return h; }
+function xmDppCard(){ var D=xmDpp(), list=D.todo;
+  var L=[{t:'🎄 '+xmT('xdTitle')+' – '+xmT('dpHead'),h:'HEADING1'},{t:'(9.12.2026 – 9.1.2027, '+S.xm.rate+' Kč/h, −3 %)'},{t:''}];
+  if(!list.length) L.push({t:xmT('dpNone')});
+  list.forEach(function(x,i){ L.push({t:(i+1)+'. '+x.p.name+' TH '+String(x.p.th).replace(/^TH_/i,'')+' – '+xmF(x.T.paid)+' h – '+xmT('dpTot')+' '+xmKc(x.T.pay)+' Kč'}); });
+  S.xmDppTxt=L.map(function(l){ return l.t; }).join('\n'); S.xmDppRows=list.map(function(x){ return x.p.row; });
+  var told=D.over.filter(function(x){ return x.p.dppSent; });
+  return '<div class="card" id="xmDppCard"><div style="padding:12px 16px;color:#fff;background:#b3261e"><b style="font-size:16px">⚠ '+esc(xmT('dpTitle'))+'</b></div>'+
+    '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+esc(xmT('dpW'))+'</div>'+
+    '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+xmDocBody(L)+
+    (D.near.length?'<div style="margin-top:10px;color:#9a7400;font-size:13px">● '+esc(xmT('dpNear'))+': '+esc(D.near.map(function(x){ return x.p.name+' '+xmKc(x.T.pay)+' Kč'; }).join(', '))+'</div>':'')+
+    (told.length?'<div class="muted" style="margin-top:6px;font-size:12px">✓ '+esc(xmT('dpTold'))+': '+esc(told.map(function(x){ return x.p.name+' ('+x.p.dppSent+')'; }).join(', '))+'</div>':'')+'</div>'+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(list.length?'':' disabled')+' onclick="fxCopy(S.xmDppTxt)">'+esc(xmT('copy'))+'</button>'+
+    '<button class="btn"'+(list.length&&!S.xmBusy?'':' disabled')+' onclick="xmRun(\'setXmasDppSent\',[S.xmDppRows,true],function(){ toast(xmT(\'dpDone\')); })">✓ '+esc(xmT('dpMark'))+'</button></div></div>'; }
 /* hours & pay */
 function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); }); }
 function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;

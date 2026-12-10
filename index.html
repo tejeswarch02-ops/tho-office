@@ -238,7 +238,7 @@ function fail(e){ toast('⚠ ' + (e && e.message ? e.message : e)); }
 function setLang(l){ S.lang=l; try{localStorage.setItem('tho.lang',l);}catch(e){} render(); }
 function toggleTheme(){ S.dark=!S.dark; try{localStorage.setItem('tho.dark',S.dark?'1':'0');}catch(e){} render(); }
 function go(p){ S.page=p; S.editRow=null; S.showExtra=false; render(); if(p==='shifts') loadShifts(); if(p==='plan'||p==='kompexp') loadPlan(); if(p==='data'||p==='efficiency') loadData(); if(p==='lockers') loadLockers(); if(p==='mistakes') loadMistakes(); if(p==='docs') loadDocs(); if(p==='uzaverka') loadUz(); if(p==='rates') loadRates(); if(p==='codes'){ S.nt=undefined; S.dev=undefined; } if(['people','details','advances','codes','holidays','docs'].indexOf(p)>=0) loadOffice(); window.scrollTo(0,0); }
-function refresh(){ if(S.page==='shifts') loadShifts(); else if(S.page==='plan'||S.page==='kompexp') loadPlan(); else if(S.page==='data'||S.page==='efficiency') loadData(); else if(S.page==='lockers') loadLockers(); else if(S.page==='mistakes') loadMistakes(); else if(S.page==='docs') loadDocs(); else if(S.page==='uzaverka'){ S.uzC={}; S.uzN=null; loadUz(); } else if(S.page==='rates') loadRates(); else if(['people','details','advances','codes','holidays'].indexOf(S.page)>=0) loadOffice(); else render(); }
+function refresh(){ if(S.page==='shifts'){ loadShifts(); loadPlan(); xmLoad(); } else if(S.page==='plan'||S.page==='kompexp') loadPlan(); else if(S.page==='data'||S.page==='efficiency') loadData(); else if(S.page==='lockers') loadLockers(); else if(S.page==='mistakes') loadMistakes(); else if(S.page==='docs') loadDocs(); else if(S.page==='uzaverka'){ S.uzC={}; S.uzN=null; loadUz(); } else if(S.page==='rates') loadRates(); else if(['people','details','advances','codes','holidays'].indexOf(S.page)>=0) loadOffice(); else render(); }
 function area(){ return WH_PAGES.indexOf(S.page)>=0 ? 'warehouse' : OF_PAGES.indexOf(S.page)>=0 ? 'office' : 'home'; }
 
 function renderChrome(){
@@ -357,7 +357,52 @@ function reqHtml(R){
     '<div class="scroll"><table class="req"><tr><th>'+t('date')+'</th><th>'+t('busy')+'</th>'+R.head.map(function(x){var c=(S.shifts.shifts||[]).find(function(s){return s.code===String(x).trim();});return '<th style="font-size:12px;text-align:center;white-space:nowrap'+(c?';background:'+esc(c.bg)+';color:'+esc(c.fg):'')+'">'+esc(x)+'</th>';}).join('')+'</tr>'+
     rows.map(function(r){ return '<tr style="'+(r.busy?'background:#fff4d6':'')+'"><td style="white-space:nowrap;font-weight:600;color:'+(r.busy?'#141823':'inherit')+'">'+esc(r.date)+'</td>'+
       '<td><input type="checkbox" style="width:20px;height:20px;cursor:pointer;accent-color:#f2a93b" aria-label="'+t('busy')+' '+esc(r.date)+'"'+(r.busy?' checked':'')+' onchange="setBusy('+r.row+',this.checked)"></td>'+
-      r.cells.map(function(c){return '<td style="background:'+(c.bg&&c.bg!=='#ffffff'?esc(c.bg):'transparent')+';color:#141823">'+esc(c.v)+'</td>';}).join('')+'</tr>'; }).join('')+'</table></div></div>';
+      r.cells.map(function(c,j){ return rqCell(r,c,R.head[j]); }).join('')+'</tr>'; }).join('')+'</table></div>'+rqLegend()+rqCheckHtml(R,rows)+'</div>';
+}
+/* 10.12.2026: Warehouse request ⟷ Plan (normal people) + 🎄 Christmas plan */
+var RQ_TX={en:{leg:'Number = requested. Under it: planned people (normal + 🎄 Christmas). Green = enough · red = missing · blue = more than requested.',
+  chk:'Check for this week',ok:'Everything requested is planned.',short:'missing',extra:'more than requested',noReq:'planned but not requested',wrongG:'on a shift of the other group',empty:'not planned yet (empty cell)',loading:'Loading the Plan and the Christmas plan…',pl:'planned',rq:'requested'},
+ cs:{leg:'Číslo = požadavek. Pod ním: naplánovaní lidé (běžní + 🎄 vánoční). Zelená = stačí · červená = chybí · modrá = víc než požadavek.',chk:'Kontrola tohoto týdne',ok:'Vše požadované je naplánováno.',short:'chybí',extra:'víc než požadavek',noReq:'naplánováno, ale bez požadavku',wrongG:'na směně druhé skupiny',empty:'zatím nenaplánováno (prázdná buňka)',loading:'Načítám plán a vánoční plán…',pl:'naplánováno',rq:'požadavek'},
+ uk:{leg:'Число = запит. Під ним: заплановані люди (звичайні + 🎄 різдвяні). Зелений = достатньо · червоний = бракує · синій = більше ніж запит.',chk:'Перевірка цього тижня',ok:'Усе, що запитано, заплановано.',short:'бракує',extra:'більше ніж запит',noReq:'заплановано без запиту',wrongG:'на зміні іншої групи',empty:'ще не заплановано (порожня клітинка)',loading:'Завантажую план і різдвяний план…',pl:'заплановано',rq:'запит'}};
+function rqT(k){ var L=RQ_TX[S.lang]||RQ_TX.en; return L[k]||RQ_TX.en[k]||k; }
+function rqReady(){ if(!S.plan&&!S.rqPL){ S.rqPL=1; loadPlan(); } if(!S.xm&&!S.rqXL){ S.rqXL=1; xmLoad(); } return !!(S.plan&&S.plan.people&&S.xm&&S.xm.people); }
+/* everyone planned on day dt: {code(lowercase): [{name,th,xm,grp}]}, plus wrong-group and empty lists */
+function rqDay(dt){
+  var by={}, wrong=[], empty=[], key=function(c){ return String(c).trim().toLowerCase(); };
+  var add=function(c,w){ (by[key(c)]=by[key(c)]||[]).push(w); var e=/_exp$/i.test(c); if((e&&w.grp==='komp')||(!e&&w.grp==='exp')) wrong.push({w:w,c:c}); };
+  var P=S.plan, i=-1; P.dates.forEach(function(d,k){ var x=parseD(d.date); if(x&&sameDay(x,dt)) i=k; });
+  if(i>=0) P.people.forEach(function(p){ if(/coordinator/i.test(p.type)||/termin/i.test(p.status||'')) return; var tx=p.cells[i]||'', g=grpOf(p);
+    var w={name:p.name,th:p.th,xm:0,grp:g.exp&&!g.komp?'exp':g.komp&&!g.exp?'komp':''};
+    if(!tx){ empty.push(w); return; } if(/ or /.test(tx)) return; codesOf(tx).forEach(function(c){ add(c,w); }); });
+  var iso=rpIso(dt), X=S.xm;
+  if(iso>=X.from&&iso<=X.to) xmActive().forEach(function(p){ var tx=xmCell(p,iso), g=String(p.group||'').toLowerCase(); var w={name:p.name,th:p.th,xm:1,grp:/exp/.test(g)?'exp':/komp/.test(g)?'komp':''};
+    if(!tx){ empty.push(w); return; } codesOf(tx).forEach(function(c){ add(c,w); }); });
+  return {by:by,wrong:wrong,empty:empty,inPlan:i>=0};
+}
+function rqCell(r,c,head){
+  var base='<td style="background:'+(c.bg&&c.bg!=='#ffffff'?esc(c.bg):'transparent')+';color:#141823">'+esc(c.v)+'</td>';
+  if(!rqReady()) return base; var dt=parseD(r.date); if(!dt) return base;
+  var D=rqDay(dt); if(!D.inPlan) return base;
+  var L=D.by[String(head).trim().toLowerCase()]||[], need=parseInt(c.v,10)||0, n=L.filter(function(w){return !w.xm;}).length, x=L.length-n;
+  if(!need&&!L.length) return '<td></td>';
+  var bg=!need?'#e0ecff':L.length<need?'#f4c7c3':L.length>need?'#dbeafe':'#d9ead3';
+  var tip=L.map(function(w){ return (w.xm?'🎄 ':'')+w.name+' '+w.th; }).join('\n');
+  return '<td title="'+esc(tip)+'" style="background:'+bg+';color:#141823;text-align:center;line-height:1.1"><b style="font-size:15px">'+(need||'·')+'</b><div style="font-size:11px;opacity:.85">✓'+n+(x?' +🎄'+x:'')+'</div></td>';
+}
+function rqLegend(){ return rqReady()?'<div class="muted" style="font-size:12px;padding:8px 16px">'+esc(rqT('leg'))+'</div>':'<div class="muted" style="font-size:12px;padding:8px 16px">'+esc(rqT('loading'))+'</div>'; }
+function rqCheckHtml(R,rows){
+  if(!rqReady()) return '';
+  var out=[];
+  rows.forEach(function(r){ var dt=parseD(r.date); if(!dt) return; var D=rqDay(dt); if(!D.inPlan) return; var it=[];
+    R.head.forEach(function(h,j){ var k=String(h).trim().toLowerCase(), need=parseInt(r.cells[j].v,10)||0, L=D.by[k]||[];
+      if(need>L.length) it.push('<span style="color:#c62828">❌ <b>'+esc(h)+'</b> '+rqT('short')+' '+(need-L.length)+' ('+rqT('rq')+' '+need+', '+rqT('pl')+' '+L.length+')</span>');
+      else if(need&&L.length>need) it.push('<span style="color:#1e3a8a">➕ <b>'+esc(h)+'</b> '+(L.length-need)+' '+rqT('extra')+': '+esc(L.map(function(w){return (w.xm?'🎄':'')+w.name;}).join(', '))+'</span>'); });
+    var heads=R.head.map(function(h){ return String(h).trim().toLowerCase(); });
+    Object.keys(D.by).forEach(function(k){ if(heads.indexOf(k)<0||!(parseInt(r.cells[heads.indexOf(k)].v,10)||0)) it.push('<span style="color:#1e3a8a">➕ <b>'+esc(k.replace(/_(komp|exp)$/i,function(m){return m;}))+'</b> '+rqT('noReq')+': '+esc(D.by[k].map(function(w){return (w.xm?'🎄':'')+w.name;}).join(', '))+'</span>'); });
+    D.wrong.forEach(function(x){ it.push('<span style="color:#7a5200">⚠ '+(x.w.xm?'🎄':'')+esc(x.w.name)+' ('+x.w.grp+') '+rqT('wrongG')+' – '+esc(x.c)+'</span>'); });
+    if(D.empty.length) it.push('<span class="muted">○ '+D.empty.length+' '+rqT('empty')+': '+esc(D.empty.map(function(w){return (w.xm?'🎄':'')+w.name;}).join(', '))+'</span>');
+    if(it.length) out.push('<div style="padding:6px 0;border-top:1px solid var(--line)"><b>'+esc(r.date)+'</b><div style="display:flex;flex-direction:column;gap:2px;margin-top:2px;font-size:13px">'+it.join('')+'</div></div>'); });
+  return '<div style="padding:8px 16px 14px"><h3 style="margin:6px 0">🔎 '+esc(rqT('chk'))+'</h3>'+(out.length?out.join(''):'<div style="color:#1b5e20">✅ '+esc(rqT('ok'))+'</div>')+'</div>';
 }
 function setBusy(row,on){ google.script.run.withSuccessHandler(function(r){ S.shifts=r; render(); toast(t('saved')); }).withFailureHandler(fail).setBusyDay(row,on); }
 function toHex(c){ c=String(c||'#ffffff'); return /^#[0-9a-f]{6}$/i.test(c)?c:'#ffffff'; }
@@ -2220,7 +2265,7 @@ var XM_TX={
   edit:'Редагувати'}};
 function xmT(k){ var L=XM_TX[S.lang]||XM_TX.en; return L[k]!==undefined?L[k]:(XM_TX.en[k]||k); }
 ICONS.xmas='🎄';
-function xmLoad(){ google.script.run.withSuccessHandler(function(r){ S.xm=r; S.syncedAt=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); if(S.page==='xmas'||S.page==='home') render(); }).withFailureHandler(fail).getXmas(); }
+function xmLoad(){ google.script.run.withSuccessHandler(function(r){ S.xm=r; S.syncedAt=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); if(S.page==='xmas'||S.page==='home'||S.page==='shifts') render(); }).withFailureHandler(fail).getXmas(); }
 function xmRun(fn,args,ok){ S.xmBusy=1; render(); var r=google.script.run.withSuccessHandler(function(x){ S.xmBusy=0; if(x&&x.days) S.xm=x; if(ok) ok(x); render(); }).withFailureHandler(function(e){ S.xmBusy=0; render(); fail(e); }); r[fn].apply(r,args); }
 function xmIsoAdd(iso,n){ var p=iso.split('-'), d=new Date(+p[0],+p[1]-1,+p[2]+n); return rpIso(d); }
 function xmDM(iso){ var p=iso.split('-'); return p[2]+'.'+p[1]+'.'; }

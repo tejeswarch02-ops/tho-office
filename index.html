@@ -643,13 +643,13 @@ var BANDC={novy:['#eef0f4','#374151'],KV:['#dbeafe','#1e3a8a'],KV_plus:['#e0e7ff
 function bandH(b){ var c=BANDC[b]||['#eef0f4','#374151']; return b?'<span class="band" style="background:'+c[0]+';color:'+c[1]+'">'+esc(b)+'</span>':''; }
 function f2(n){ return (Math.round(n*100)/100).toFixed(2); }
 function dataRows(){
-  var D=S.data, all=D.rows.map(function(r){ var dt=dotD(r[0]); var nm=D.names[r[1]]||{};
-    return {dt:dt,em:r[1],name:nm.name||thNum(r[1]),th:thNum(r[1]),worked:num(r[2]),wpct:num(r[3]),prod:num(r[4]),eff:num(r[5]),bill:num(r[6]),extra:num(r[7]),pos:String(r[8]).trim(),total:num(r[9]),band:String(r[10]).trim()}; }).filter(function(r){return r.dt;});
+  var D=S.data, all=D.rows.map(function(r){ var dt=dotD(r[0]); var nm=D.names[r[1]]||{}, xn=!nm.name&&(D.xm||{})[thNum(r[1]).toUpperCase()];
+    return {xm:!!xn,dt:dt,em:r[1],name:nm.name||(xn?xn+' 🎄':thNum(r[1])),th:thNum(r[1]),worked:num(r[2]),wpct:num(r[3]),prod:num(r[4]),eff:num(r[5]),bill:num(r[6]),extra:num(r[7]),pos:String(r[8]).trim(),total:num(r[9]),band:String(r[10]).trim()}; }).filter(function(r){return r.dt;});
   if(!S.dFrom){ var n=new Date(); var ym=function(d){return d.getFullYear()*12+d.getMonth();};
     var has=all.some(function(r){return ym(r.dt)===ym(n);}); var a=has?new Date(n.getFullYear(),n.getMonth(),1):new Date(n.getFullYear(),n.getMonth()-1,1), b=has?new Date(n.getFullYear(),n.getMonth()+1,0):new Date(n.getFullYear(),n.getMonth(),0);
     S.dFrom=iso(a); S.dTo=iso(b); S.dPreset=has?'this':'last'; }
   var fa=anyD(S.dFrom), fb=anyD(S.dTo);
-  return {all:all,rows:all.filter(function(r){ return (!fa||r.dt>=fa)&&(!fb||r.dt<=fb)&&(S.dPerson==='All'||r.em===S.dPerson)&&(S.dPos==='All'||r.pos.toLowerCase()===S.dPos); }).sort(function(a,b){return a.dt-b.dt||a.name.localeCompare(b.name);})};
+  return {all:all,rows:all.filter(function(r){ return (!fa||r.dt>=fa)&&(!fb||r.dt<=fb)&&(S.dPerson==='All'||(S.dPerson==='__xm'?r.xm:r.em===S.dPerson))&&(S.dPos==='All'||r.pos.toLowerCase()===S.dPos); }).sort(function(a,b){return a.dt-b.dt||a.name.localeCompare(b.name);})};
 }
 function thNum(em){ var m=String(em).match(/_(\d{3,6})@/); return m?'TH_'+m[1]:String(em); }
 function byPerson(rows){ var by={}, L=[]; rows.forEach(function(r){ var p=by[r.em]; if(!p){ p=by[r.em]={em:r.em,name:r.name,th:r.th,days:0,bill:0,prod:0,eff:0,total:0,band:''}; L.push(p); } p.days++; p.bill+=r.bill; p.prod+=r.prod; p.eff+=r.eff; if(r.total>=p.total){ p.total=r.total; p.band=r.band; } });
@@ -665,7 +665,7 @@ function dataHtml(){
     '<label>'+t('fromD')+'<input type="date" class="inp" value="'+S.dFrom+'" onchange="S.dFrom=this.value;S.dPreset=null;render()"></label>'+
     '<label>'+t('toD')+'<input type="date" class="inp" value="'+S.dTo+'" onchange="S.dTo=this.value;S.dPreset=null;render()"></label>'+
     '<div class="chips">'+[['this','thisMonth'],['last','lastMonth'],['7','last7']].map(function(x){ return '<button class="chip'+(S.dPreset===x[0]?' on':'')+'" onclick="dRange(\''+x[0]+'\')">'+t(x[1])+'</button>'; }).join('')+'</div>'+
-    '<label>'+t('person')+'<select class="inp" onchange="S.dPerson=this.value;render()"><option value="All">'+t('allPeople')+'</option>'+pOpts.map(function(e){ return '<option value="'+esc(e)+'"'+(S.dPerson===e?' selected':'')+'>'+esc(people[e])+' · '+esc(thNum(e))+'</option>'; }).join('')+'</select></label>'+
+    '<label>'+t('person')+'<select class="inp" onchange="S.dPerson=this.value;render()"><option value="All">'+t('allPeople')+'</option>'+(R.all.some(function(r){ return r.xm; })?'<option value="__xm"'+(S.dPerson==='__xm'?' selected':'')+'>🎄 '+esc(xmT('xm'))+'</option>':'')+pOpts.map(function(e){ return '<option value="'+esc(e)+'"'+(S.dPerson===e?' selected':'')+'>'+esc(people[e])+' · '+esc(thNum(e))+'</option>'; }).join('')+'</select></label>'+
     '<label>'+t('position')+'<select class="inp" onchange="S.dPos=this.value;render()">'+['All'].concat(R.all.reduce(function(a,r){ var x=r.pos.toLowerCase(); if(x&&a.indexOf(x)<0) a.push(x); return a; },[]).sort()).map(function(x){ return '<option value="'+esc(x)+'"'+(S.dPos===x?' selected':'')+'>'+(x==='All'?t('all'):esc(x))+'</option>'; }).join('')+'</select></label>'+
     '<div class="chips" style="margin-left:auto">'+[['day','perDay'],['person','perPerson']].map(function(x){ return '<button class="chip'+(S.dView===x[0]?' on':'')+'" onclick="S.dView=\''+x[0]+'\';render()">'+t(x[1])+'</button>'; }).join('')+
     '<button class="btn" onclick="dataCopy()">'+t('copyTable')+'</button></div></div>'+
@@ -673,7 +673,7 @@ function dataHtml(){
   var sum=function(k){ return rows.reduce(function(a,r){return a+r[k];},0); };
   var ap=rows.length?sum('prod')/rows.length:0, ae=rows.length?sum('eff')/rows.length:0;
   var rep='';
-  if(S.dPerson!=='All'){
+  if(S.dPerson!=='All'&&S.dPerson!=='__xm'){
     var n=new Date(), lmA=new Date(n.getFullYear(),n.getMonth()-1,1), lmB=new Date(n.getFullYear(),n.getMonth(),0);
     var lm=R.all.filter(function(r){return r.em===S.dPerson&&r.dt>=lmA&&r.dt<=lmB;}).reduce(function(a,r){return a+r.bill;},0);
     var fa=anyD(S.dFrom), fb=anyD(S.dTo);
@@ -2237,10 +2237,10 @@ function xmHtml(){
   var X=S.xm, tab=S.xmTab=S.xmTab||'people';
   var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?X.rate:190))+'</p></div>';
   if(!X) return h+'<div class="card soon">'+t('loading')+'</div></main>';
-  h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['sched','📤 '+xmT('tSched')],['hours','⏱ '+xmT('tHours')]].map(function(x){
+  h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['docs','📄 '+xmT('tDocs')],['hours','⏱ '+xmT('tHours')]].map(function(x){
     return '<button class="chip'+(tab===x[0]?' on':'')+'" onclick="S.xmTab=\''+x[0]+'\';render()">'+x[1]+'</button>'; }).join('')+'</div>';
   if(tab==='plan') return h+xmPlanHtml()+'</main>';
-  if(tab==='sched') return h+xmSchedHtml()+'</main>';
+  if(tab==='sched'||tab==='docs') return h+xmDocsHtml()+'</main>';
   if(tab==='hours') return h+xmHoursHtml()+'</main>';
   return h+xmPeopleHtml()+'</main>';
 }
@@ -2345,6 +2345,45 @@ function xmSchedHtml(){
     '<div class="chips">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+'" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div></div>'+
     '<pre style="margin:0;padding:14px 16px;white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.45;max-height:520px;overflow:auto">'+esc(S.xmSchedTxt)+'</pre>'+
     '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="fxCopy(S.xmSchedTxt)">'+esc(xmT('copy'))+'</button></div></div>';
+}
+/* 10.12.2026: 🎄 Docs tab = schedule (same look as the normal Docs schedule) + hours for the office */
+(function(){ var A={en:{tDocs:'Docs',xdSched:'Schedule',xdSchedW:'For the chosen day – copy and send to the group.',xdOff:'Hours for the office',xdOffW:'Hours after −3 % for the chosen day – copy and send to the office.',xdTitle:'Christmas workers',xdHours:'hours',xdAfter:'after −3 %',xdNone:'(nobody has hours on this day yet)'},
+  cs:{tDocs:'Dokumenty',xdSched:'Rozpis',xdSchedW:'Pro vybraný den – zkopírujte a pošlete do skupiny.',xdOff:'Hodiny pro kancelář',xdOffW:'Hodiny po −3 % za vybraný den – zkopírujte a pošlete do kanceláře.'},
+  uk:{tDocs:'Документи',xdSched:'Розклад',xdSchedW:'На вибраний день – скопіюйте й надішліть у групу.',xdOff:'Години для офісу',xdOffW:'Години після −3 % за вибраний день – скопіюйте й надішліть в офіс.'}};
+  Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; Object.keys(A[k]).forEach(function(x){ XM_TX[k][x]=A[k][x]; }); }); })();
+function xmClamp(d){ var X=S.xm; if(d<X.from) d=X.from; if(d>X.to) d=X.to; return d; }
+function xmSchedDoc(iso,lang){
+  var ua=lang==='uk', dt=dtDay(iso), day=(ua?DT_UA_DAYS:DT_EN_DAYS)[dt.getDay()], A=xmActive(), L=[], th=function(p){ return p.name+' TH '+String(p.th).replace(/^TH_/i,''); };
+  L.push({t:'🎄 '+(ua?'Різдвяні працівники – Розклад на ':'Christmas workers – Schedule for ')+day+'('+iso.split('-').reverse().join('.')+') '+dtEmoji(iso),h:'HEADING1'}); L.push({t:''});
+  [['komp',ua?'КОМПЛЕКТАЦІЯ':'KOMPLETACE'],['exp',ua?'ЛОГІСТИКА':'LOGISTIKA']].forEach(function(g){ L.push({t:g[1],h:'HEADING2'}); L.push({t:''});
+    (S.xm.shifts||[]).filter(function(x){ return x.group===g[0]; }).forEach(function(x){ var ws=A.filter(function(p){ return xmCell(p,iso)===x.code; }); if(!ws.length) return;
+      L.push({t:x.code.split('_')[0]+(x.time?'('+x.time+')':''),h:'HEADING3'}); ws.forEach(function(p){ L.push({t:th(p)}); }); L.push({t:''}); }); });
+  var other=A.filter(function(p){ var v=xmCell(p,iso); return v&&!xmShift(v)&&v!=='-'; });
+  if(other.length){ other.forEach(function(p){ L.push({t:th(p)+' – '+xmCell(p,iso)}); }); L.push({t:''}); }
+  L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); A.filter(function(p){ return xmCell(p,iso)==='-'; }).forEach(function(p){ L.push({t:th(p)}); });
+  return L; }
+function xmOfficeDoc(iso){ var R=xmDayRows(iso), tp=0, L=[];
+  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+')'}); L.push({t:''});
+  if(!R.length) L.push({t:xmT('xdNone')});
+  R.forEach(function(r,i){ tp+=r.paid; L.push({t:(i+1)+'. '+r.p.name+' TH '+String(r.p.th).replace(/^TH_/i,'')+' – '+xmF(r.paid)+' h'}); });
+  if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h',b:1}); }
+  return L; }
+function xmDocBody(L){ return L.map(function(l,i){ var head=/HEADING|TITLE/.test(l.h); var st=(i===0&&(head||l.b))?'font-size:18px;font-weight:700;margin:0 0 8px':head?'font-size:15px;font-weight:700;margin:12px 0 2px':l.b?'font-weight:700;margin:8px 0 0':'margin:0';
+  return l.t?'<p style="'+st+'">'+esc(l.t)+'</p>':'<div style="height:8px"></div>'; }).join(''); }
+function xmDocsHtml(){
+  var X=S.xm, sd=S.xmSD=xmClamp(S.xmSD||xmIsoAdd(ofToday(),1)), od=S.xmOD=xmClamp(S.xmOD||xmDefDay()), lg=dtSchedLang();
+  var SL=lg==='both'?xmSchedDoc(sd,'en').concat([{t:''},{t:'— — —'},{t:''}]).concat(xmSchedDoc(sd,'uk')):xmSchedDoc(sd,lg);
+  var OL=xmOfficeDoc(od);
+  S.xmSchedTxt=SL.map(function(l){ return l.t; }).join('\n'); S.xmOffTxt=OL.map(function(l){ return l.t; }).join('\n');
+  var card=function(color,title,sub,ctrl,L,copy,dis){ return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+color+';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">'+title+'</b>'+ctrl+'</div>'+
+    '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+sub+'</div>'+
+    '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+xmDocBody(L)+'</div>'+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark"'+(dis?' disabled':'')+' onclick="fxCopy('+copy+')">'+esc(xmT('copy'))+'</button></div></div>'; };
+  var date=function(v,key){ return '<input type="date" value="'+v+'" min="'+X.from+'" max="'+X.to+'" onchange="S.'+key+'=this.value;render()" style="margin-left:auto">'; };
+  var langs='<div class="chips">'+[['en','EN'],['uk','UA'],['both','EN + UA']].map(function(x){ return '<button class="chip'+(lg===x[0]?' on':'')+'" style="min-height:26px;padding:2px 10px;font-size:12px;background:'+(lg===x[0]?'#fff':'rgba(255,255,255,.15)')+';color:'+(lg===x[0]?'#141823':'#fff')+'" onclick="dtSetSchedLang(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>';
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+
+    card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false)+
+    card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+'</div>';
 }
 /* hours & pay */
 function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(function(a,b){ return a.p.name.localeCompare(b.p.name); }); }

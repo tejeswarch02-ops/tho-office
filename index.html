@@ -2826,20 +2826,18 @@ function p1Parse(L){ var out=[],map={},grp='',sh='',off=false;
     var e={th:th,name:m[1].trim(),off:off,grp:off?'':grp,sh:off?'':sh,extra:m[3].replace(/^\s*[–-]\s*/,'').trim()}; map[th]=e; out.push(e); });
   return {head:L&&L[0]?L[0].t:'',list:out,map:map}; }
 function p1Msg(P,th,ua){ var e=P.map[th]; if(!e) return '';
-  var first=e.name.split(' ')[0], what;
+  var what;
   if(e.off) what=ua?'Вихідний 🌿':'Day off 🌿';
   else if(e.sh) what=e.grp+' – '+e.sh+(e.extra?' – '+e.extra:'');
   else what=e.extra||'';
-  return (ua?'Привіт, ':'Hi ')+first+' 👋\n'+P.head+'\n'+what; }
+  return (ua?'Привіт, ':'Hi ')+e.name+' 👋\n'+P.head+'\n'+what; }
 function p1Card(key,Len,Luk){
-  if(!S.tg&&!S.p1TgAsked){ S.p1TgAsked=1; tgLoad(function(){ render(); }); }
-  var PE=p1Parse(Len), PU=p1Parse(Luk), lg=dtSchedLang(), links=(S.tg&&S.tg.links)||{};
-  var linked=function(th){ var x=links[th]; return !!(x&&x.linked&&!x.removed); };
-  var list=PE.list.slice().sort(function(a,b){ return (linked(a.th)?1:0)-(linked(b.th)?1:0)||pByP(a,b); });
+    var PE=p1Parse(Len), PU=p1Parse(Luk), lg=dtSchedLang();
+  var list=PE.list.slice().sort(pByP);
   S.p1=S.p1||{}; var cur=S.p1[key]; if(!cur||!PE.map[cur]) cur=S.p1[key]=list.length?list[0].th:'';
   var txt=!cur?'':lg==='uk'?p1Msg(PU,cur,true):lg==='both'?p1Msg(PE,cur,false)+'\n\n'+p1Msg(PU,cur,true):p1Msg(PE,cur,false);
   S.p1Txt=S.p1Txt||{}; S.p1Txt[key]=txt;
-  var sel='<select onchange="S.p1[\''+key+'\']=this.value;render()" style="width:100%">'+list.map(function(e){ return '<option value="'+esc(e.th)+'"'+(e.th===cur?' selected':'')+'>'+esc(e.name+' · '+e.th.replace('TH_',''))+(linked(e.th)?'':' · ✗ '+p1T('noTg'))+'</option>'; }).join('')+'</select>';
+  var sel='<select onchange="S.p1[\''+key+'\']=this.value;render()" style="width:100%">'+list.map(function(e){ return '<option value="'+esc(e.th)+'"'+(e.th===cur?' selected':'')+'>'+esc(e.name+' · '+e.th.replace('TH_',''))+'</option>'; }).join('')+'</select>';
   return '<div class="card"><div style="padding:12px 16px;color:#fff;background:#25D366"><b style="font-size:16px">👤 '+esc(p1T('h'))+'</b></div>'+
     '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+esc(p1T('w'))+'</div>'+
     '<div style="padding:14px 16px">'+(list.length?'<label class="muted" style="font-size:12px">'+esc(p1T('pick'))+'</label>'+sel+

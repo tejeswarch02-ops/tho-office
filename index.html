@@ -139,7 +139,6 @@ h1 .ic{display:inline-flex;align-items:center;justify-content:center;width:1.45e
   <div class="hright">
     <span id="sync"></span>
     <div class="seg" id="langs"></div>
-    <button class="hbtn" id="psortBtn" onclick="pSortToggle()"></button>
     <button class="hbtn" id="themeBtn" onclick="toggleTheme()"></button>
     <button class="hbtn" onclick="refresh()" id="refreshBtn"></button>
   </div>
@@ -460,7 +459,7 @@ function planHtml(){
     '<button class="btn" aria-label="‹" onclick="S.planStart-=7;S.cell=null;render()"'+(S.planStart<=0?' disabled':'')+'>‹</button>'+
     '<b style="min-width:150px;text-align:center">'+wdn(V[0].dt)+' '+f(V[0].dt)+' – '+wdn(V[V.length-1].dt)+' '+f(V[V.length-1].dt)+'</b>'+
     '<button class="btn" aria-label="›" onclick="S.planStart+=7;S.cell=null;render()"'+(S.planStart>=D.length-14?' disabled':'')+'>›</button>'+
-    '<button class="btn" onclick="S.planStart=null;S.cell=null;render()">'+t('today')+'</button>'+
+    '<button class="btn" onclick="S.planStart=null;S.cell=null;render()">'+t('today')+'</button>'+pSortBtn()+
     '<div class="chips" style="margin-left:8px">'+['All','Komp','Exp','Training'].map(function(g){ return '<button class="chip'+(S.planGroup===g?' on':'')+'" onclick="S.planGroup=\''+g+'\';render()">'+t(g==='All'?'all':g==='Training'?'trainingF':g.toLowerCase())+'</button>'; }).join('')+'</div>'+
     '<input class="inp" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(S.planQ)+'" oninput="S.planQ=this.value;planRedraw()" id="planQ"></div>'+
     '<div style="display:flex;flex-wrap:wrap;gap:14px;padding:0 18px 12px">'+
@@ -713,7 +712,7 @@ function dataHtml(){
     '<div class="chips">'+[['this','thisMonth'],['last','lastMonth'],['7','last7']].map(function(x){ return '<button class="chip'+(S.dPreset===x[0]?' on':'')+'" onclick="dRange(\''+x[0]+'\')">'+t(x[1])+'</button>'; }).join('')+'</div>'+
     '<label>'+t('person')+'<select class="inp" onchange="S.dPerson=this.value;render()"><option value="All">'+t('allPeople')+'</option>'+(R.all.some(function(r){ return r.xm; })?'<option value="__xm"'+(S.dPerson==='__xm'?' selected':'')+'>🎄 '+esc(xmT('xm'))+'</option>':'')+pOpts.map(function(e){ return '<option value="'+esc(e)+'"'+(S.dPerson===e?' selected':'')+'>'+esc(people[e])+' · '+esc(thNum(e))+'</option>'; }).join('')+'</select></label>'+
     '<label>'+t('position')+'<select class="inp" onchange="S.dPos=this.value;render()">'+['All'].concat(R.all.reduce(function(a,r){ var x=r.pos.toLowerCase(); if(x&&a.indexOf(x)<0) a.push(x); return a; },[]).sort()).map(function(x){ return '<option value="'+esc(x)+'"'+(S.dPos===x?' selected':'')+'>'+(x==='All'?t('all'):esc(x))+'</option>'; }).join('')+'</select></label>'+
-    '<div class="chips" style="margin-left:auto">'+[['day','perDay'],['person','perPerson']].map(function(x){ return '<button class="chip'+(S.dView===x[0]?' on':'')+'" onclick="S.dView=\''+x[0]+'\';render()">'+t(x[1])+'</button>'; }).join('')+
+    '<div class="chips" style="margin-left:auto">'+pSortBtn()+[['day','perDay'],['person','perPerson']].map(function(x){ return '<button class="chip'+(S.dView===x[0]?' on':'')+'" onclick="S.dView=\''+x[0]+'\';render()">'+t(x[1])+'</button>'; }).join('')+
     '<button class="btn" onclick="dataCopy()">'+t('copyTable')+'</button></div></div>'+
     '<div class="muted" style="font-size:12px;padding:0 18px 12px">'+S.data.rows.length+' '+t('rowsN')+'</div></div>';
   var sum=function(k){ return rows.reduce(function(a,r){return a+r[k];},0); };
@@ -786,7 +785,7 @@ function lkHtml(){
         '<div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark" onclick="lkSave()">'+t('save')+'</button>'+(ths.length?'<button class="btn" onclick="lkFree()">'+t('freeLocker')+'</button>':'<button class="btn" onclick="lkRemove()">'+t('removeLocker')+'</button>')+'</div>'+
         '<div class="muted" style="grid-column:1/-1;font-size:12px">'+t('genderHint')+'</div></form></div>'; } }
   var add='<div class="card"><div class="cardh"><h2>'+ict('addLockerT')+'</h2></div><form class="f" onsubmit="return false" style="grid-template-columns:1fr 1fr"><label>'+t('room')+'<select id="lk_room"><option value="male">'+ICONS.menRoom+' '+t('menRoom')+'</option><option value="female">'+ICONS.womenRoom+' '+t('womenRoom')+'</option></select></label><label>'+t('lockerNo')+'<input id="lk_no" inputmode="numeric"></label><div style="grid-column:1/-1"><button class="btn dark" onclick="lkAdd()">'+t('addLockerB')+'</button></div></form></div>';
-  var wl='<div class="card"><div class="cardh"><h2>'+ict('without')+' · '+none.length+'</h2></div><div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:8px">'+(none.length?none.sort(pByP).map(function(p){ var room=p.gender==='female'?'female':p.gender==='male'?'male':'';
+  var wl='<div class="card"><div class="cardh"><h2>'+ict('without')+' · '+none.length+'</h2>'+pSortBtn()+'</div><div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:8px">'+(none.length?none.sort(pByP).map(function(p){ var room=p.gender==='female'?'female':p.gender==='male'?'male':'';
     return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1"><b style="font-size:13px">'+(p.xm?'🎄 ':'')+esc(p.name)+'</b> <span class="muted" style="font-size:12px">'+esc(p.th)+(room?' · '+(room==='male'?ict('menRoom'):ict('womenRoom')):p.xm?'':' · <span style="color:#c62828">'+t('noGender')+'</span>')+'</span></div>'+(room?'<button class="btn" onclick="lkGiveFree(\''+esc(p.th)+'\',\''+room+'\')">'+t('giveFree')+'</button>':p.xm?'<button class="btn" onclick="lkGiveFree(\''+esc(p.th)+'\',\'male\')">'+ICONS.menRoom+'</button><button class="btn" onclick="lkGiveFree(\''+esc(p.th)+'\',\'female\')">'+ICONS.womenRoom+'</button>':'')+'</div>'; }).join(''):'<span class="muted">—</span>')+'</div></div>';
   return h+top+'<div class="grid2"><div class="wide">'+grid('male',ict('menRoom').toUpperCase(),L.male)+grid('female',ict('womenRoom').toUpperCase(),L.female)+'</div><div class="side">'+(side||'<div class="card soon muted">'+t('pickLocker')+'</div>')+add+wl+'</div></div></main>';
 }
@@ -1062,7 +1061,7 @@ function ppHtml(){
   if(!P.sel||!ALL.some(function(p){return p.id===P.sel;})) P.sel=L[0]?L[0].id:(A[0]&&A[0].id);
   var rows=L.map(function(p,i){ var g=OF_GRP_C[p.group]||['#eef0f4','#5b6475'], ty=OF_TYPE_C[p.type]||['#eef0f4','#5b6475'];
     return '<tr style="cursor:pointer;'+(p.id===P.sel?'background:rgba(31,58,138,.12)':'')+'" onclick="S.pp.sel=\''+esc(p.id)+'\';S.pp.term=false;render()"><td class="muted">'+(i+1)+'</td><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.th)+'<div class="muted" style="font-size:11px">'+esc(p.id)+'</div></td><td>'+ofPill(p.group||'–',g[0],g[1])+'</td><td>'+ofPill(p.type||'–',ty[0],ty[1])+'</td><td>'+(!/^active$/i.test(p.status)?ofPill(t('ppNotActive'),'#eef0f4','#5b6475'):p.term?ofPill(t('ppLeavingOn')+' '+ofD(p.term),'#fde8e6','#a50e0e'):ofPill(t('ppActiveS'),'#e6f4ea','#1e6b34'))+'</td></tr>'; }).join('');
-  var list='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+(P.filter==='Inactive'?ict('ppNotActiveH'):ict('ppActive'))+' · '+L.length+'</h2><div class="chips" style="margin-left:auto">'+['All','Komp','Exp','Training','Leaving','Inactive'].map(function(f){ return '<button class="chip'+(P.filter===f?' on':'')+'" onclick="S.pp.filter=\''+f+'\';render()">'+esc(t('ppF'+f))+'</button>'; }).join('')+'</div>'+
+  var list='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+(P.filter==='Inactive'?ict('ppNotActiveH'):ict('ppActive'))+' · '+L.length+'</h2>'+pSortBtn()+'<div class="chips" style="margin-left:auto">'+['All','Komp','Exp','Training','Leaving','Inactive'].map(function(f){ return '<button class="chip'+(P.filter===f?' on':'')+'" onclick="S.pp.filter=\''+f+'\';render()">'+esc(t('ppF'+f))+'</button>'; }).join('')+'</div>'+
     '<input class="inp" id="ppQ" placeholder="'+t('find')+'" value="'+esc(P.q||'')+'" oninput="S.pp.q=this.value;render();var e=document.getElementById(\'ppQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="min-width:200px"></div>'+
     '<div class="scroll"><table><tr><th>#</th><th>'+t('name')+'</th><th>'+t('number')+'</th><th>Komp / Exp</th><th>'+t('ppType')+'</th><th>'+t('ppStatus')+'</th></tr>'+rows+'</table></div></div>';
   return h+'<div class="grid2"><div class="wide">'+list+'</div><div class="side">'+ppSide()+ppGone()+'</div></div></main>';
@@ -1321,7 +1320,7 @@ function odHtml(){
     return '<tr style="cursor:pointer;'+(o.th===D.sel?'background:rgba(31,58,138,.12)':'')+'" onclick="S.od.sel=\''+esc(o.th)+'\';render()"><td><b>'+esc(o.name)+'</b></td><td>'+esc(o.th)+'</td><td>'+cell(o.contract)+'</td><td style="text-align:center">'+yn(o.docs)+'</td><td style="text-align:center">'+yn(o.in1c)+'</td><td>'+esc(ofD(o.dob)||o.dob||'–')+'</td><td>'+esc(o.phone||'–')+'</td><td>'+(o.acc?'••'+esc(String(o.acc).replace(/\s/g,'').slice(-9)):cell(''))+'</td>'+
       '<td>'+(o.visa?'<span style="padding:2px 6px;border-radius:4px;'+(vbg?'background:'+vbg+';color:#141823;font-weight:700':'')+'">'+esc(ofD(o.visa)||o.visa)+'</span>':cell(''))+'</td><td>'+esc(o.gender||'–')+'</td>'+
       '<td style="text-align:center" onclick="event.stopPropagation()"><input type="checkbox"'+(o.accom?' checked':'')+' onchange="ofRun(\'saveOfficeDetails\',[\''+esc(o.th)+'\',{accom:this.checked}],function(){toast(t(\'saved\'))})" aria-label="'+esc(o.name)+' '+t('odAccomL')+'"></td></tr>'; }).join('');
-  var list='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+(D.f?t({miss:'odMissing',v60:'odV60',v120:'odV120',accom:'odAccom'}[D.f]):t('ppActive'))+' · '+L.length+'</h2>'+(D.f?'<button class="btn" onclick="S.od.f=\'\';render()">'+t('odShowAll')+' ✕</button>':'')+
+  var list='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+(D.f?t({miss:'odMissing',v60:'odV60',v120:'odV120',accom:'odAccom'}[D.f]):t('ppActive'))+' · '+L.length+'</h2>'+pSortBtn()+''+(D.f?'<button class="btn" onclick="S.od.f=\'\';render()">'+t('odShowAll')+' ✕</button>':'')+
     '<input class="inp" id="odQ" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(D.q||'')+'" oninput="S.od.q=this.value;render();var e=document.getElementById(\'odQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>'+
     '<div class="scroll"><table class="dt"><tr><th>'+t('name')+'</th><th>'+t('number')+'</th><th>'+t('odContract')+'</th><th>'+t('odDocsS')+'</th><th>'+t('od1c')+'</th><th>'+t('odDob')+'</th><th>'+t('odPhone')+'</th><th>'+t('odAccS')+'</th><th>'+t('odVisa')+'</th><th>'+t('odGender')+'</th><th>'+t('odAccomS')+'</th></tr>'+rows+'</table></div>'+
     '<div class="muted" style="font-size:12px;padding:10px 16px;display:flex;gap:16px;flex-wrap:wrap"><span><i style="display:inline-block;width:12px;height:12px;background:#fde8e6;border-radius:3px"></i> '+t('missing')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#f4c7c3;border-radius:3px"></i> '+t('odV60')+'</span><span><i style="display:inline-block;width:12px;height:12px;background:#fce5cd;border-radius:3px"></i> '+t('odV120')+'</span></div></div>';
@@ -1417,7 +1416,7 @@ function acHtml(){
     var sh=C.shown[c.row];
     return '<tr><td><b>'+esc(c.name)+'</b></td><td class="muted" style="font-size:13px">'+esc(c.id)+'</td><td><span style="font:700 16px \'Space Grotesk\',Inter,sans-serif;letter-spacing:.15em">'+(sh?esc(sh):(c.has?'••••':'<span style="color:#c62828;font-size:12px;letter-spacing:0">'+t('acNone')+'</span>'))+'</span></td>'+
       '<td style="white-space:nowrap"><button class="btn" style="min-height:32px;padding:4px 10px" onclick="acShow('+c.row+')">'+(sh?t('acHide'):t('acShowB'))+'</button> <button class="btn" style="min-height:32px;padding:4px 10px;'+(C.renew===c.row?'background:#c62828;color:#fff;border-color:#c62828':'')+'" onclick="acNew('+c.row+')">'+(C.renew===c.row?t('acSure'):t('acNewB'))+'</button> <button class="btn" style="min-height:32px;padding:4px 10px" onclick="acShow('+c.row+',1)">'+t('acCopyMsg')+'</button></td></tr>'; }).join('');
-  var tbl='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+ict('acCodes')+' · '+ppl.length+'</h2><input class="inp" id="acQ" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(C.q)+'" oninput="S.ac.q=this.value;render();var e=document.getElementById(\'acQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>'+
+  var tbl='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>'+ict('acCodes')+' · '+ppl.length+'</h2>'+pSortBtn()+'<input class="inp" id="acQ" style="margin-left:auto;min-width:200px" placeholder="'+t('find')+'" value="'+esc(C.q)+'" oninput="S.ac.q=this.value;render();var e=document.getElementById(\'acQ\');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>'+
     '<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+t('acWorkNo')+'</th><th>'+t('acCode')+'</th><th>'+t('acActions')+'</th></tr>'+rows+'</table></div></div>';
   var mp=ppl.filter(function(x){return x.row===C.msg;})[0]||null;
   var side='<div class="card" style="padding:16px 18px"><h2 style="margin:0">'+ict('acMsgTitle')+'</h2><div class="muted" style="font-size:13px;margin:4px 0 10px">'+t('acMsgLead2')+'</div>'+
@@ -2313,7 +2312,7 @@ function xmPeopleHtml(){
       '<td style="white-space:nowrap">'+(moved?'':tgXmBtn(p)+' ')+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
         '<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="xmRun(\'setXmasFlag\',['+p.row+',\'status\',\''+(left?'Active':'Left')+'\'])">'+esc(left?xmT('markActive'):xmT('markLeft'))+'</button>')+'</td></tr>'; }).join('');
   var tot=P.reduce(function(a,p){ var T=xmTotals(p); a.paid+=T.paid; a.pay+=T.pay; return a; },{paid:0,pay:0});
-  return form+'<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>🎄 '+esc(xmT('xm'))+' · '+xmActive().length+' '+esc(xmT('active')).toLowerCase()+'</h2>'+
+  return form+'<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>🎄 '+esc(xmT('xm'))+' · '+xmActive().length+' '+esc(xmT('active')).toLowerCase()+'</h2>'+pSortBtn()+
     '<button class="btn dark" style="margin-left:auto"'+(ticked.length&&!S.xmBusy?'':' disabled')+' onclick="xmMove()">➡ '+esc(xmT('move'))+' ('+ticked.length+')</button></div>'+
     (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(xmT('grp'))+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th><th>'+esc(xmT('stays'))+'</th><th>'+esc(xmT('status'))+'</th><th></th></tr>'+rows+
       '<tr style="font-weight:700;background:var(--soft)"><td colspan="3">'+esc(xmT('total'))+' ('+esc(xmT('whole'))+')</td><td class="n">'+xmF(tot.paid)+'</td><td class="n">'+xmKc(tot.pay)+'</td><td colspan="3"></td></tr></table></div>'
@@ -2334,7 +2333,7 @@ function xmPlanHtml(){
     X.days.map(function(d){ var v=xmCell(p,d), sh=xmShift(v), bg=sh?sh.bg:(v==='-'?'#e8e8e8':v?'#fff4c2':''), fg=sh?sh.fg:'#141823';
       return '<td style="padding:2px"><button onclick="S.xmCell={p:'+pi+',d:\''+d+'\'};S.xmPaint=null;render()" style="width:58px;min-height:30px;border-radius:6px;border:1px solid var(--line);font-size:11px;font-weight:700;cursor:pointer;background:'+(bg||'transparent')+';color:'+(bg?fg:'inherit')+'">'+esc(v?String(v).replace(/_(komp|exp)$/i,''):'')+'</button></td>'; }).join('')+'</tr>'; }).join('');
   S.xmPlanList=A;
-  return '<div class="card"><div class="cardh"><div class="muted" style="font-size:13px">'+esc(xmT('planLead'))+'</div></div><div class="scroll"><table>'+head+rows+'</table></div></div>'+xmPopHtml();
+  return '<div class="card"><div class="cardh"><div class="muted" style="font-size:13px">'+esc(xmT('planLead'))+'</div><span style="margin-left:auto"></span>'+pSortBtn()+'</div><div class="scroll"><table>'+head+rows+'</table></div></div>'+xmPopHtml();
 }
 function xmPopHtml(){
   var C=S.xmCell; if(!C) return ''; var p=(S.xmPlanList||[])[C.p]; if(!p) return '';
@@ -2810,7 +2809,7 @@ function pCmp(an,at,bn,bt){ var n=String(an||'').localeCompare(String(bn||''),un
 function pByP(a,b){ return pCmp(a.name,a.th||a.id||a.em||a.email,b.name,b.th||b.id||b.em||b.email); }
 function pByPP(a,b){ return pByP(a.p,b.p); }
 function pStrCmp(a,b){ var f=function(x){ var m=String(x).match(/^(.*?)\s+TH[ _]?(\d+)/); return m?[m[1],m[2]]:[String(x),'']; }, x=f(a), y=f(b); return pCmp(x[0],x[1],y[0],y[1]); }
-var ps_chrome=renderChrome; renderChrome=function(){ ps_chrome(); var b=document.getElementById('psortBtn'); if(b){ b.textContent=pSortMode()==='num'?'# TH':'A–Z'; b.title=pSortT(pSortMode()); } };
+function pSortBtn(){ var n=pSortMode()==='num'; return '<button class="btn" style="min-height:30px;padding:4px 12px;font-size:13px;white-space:nowrap" title="'+esc(pSortT(n?'name':'num'))+'" onclick="pSortToggle()">⇅ '+(n?'# TH':'A–Z')+'</button>'; }
 /* 11.12.2026: 👤 one person's schedule – a short message for someone who is not in Telegram (copy / WhatsApp) */
 var P1_TX={en:{h:'One person',w:'Short message with only this person\'s shift – for people who are not in Telegram.',pick:'Person',noTg:'not in Telegram',copy:'Copy',wa:'WhatsApp',none:'Nobody in this schedule.'},
  cs:{h:'Jedna osoba',w:'Krátká zpráva jen se směnou této osoby – pro lidi, kteří nejsou v Telegramu.',pick:'Osoba',noTg:'není v Telegramu',copy:'Kopírovat',wa:'WhatsApp',none:'V tomto rozpisu nikdo není.'},

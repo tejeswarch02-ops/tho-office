@@ -2286,11 +2286,12 @@ function xmHtml(){
   var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?X.rate:190))+'</p></div>';
   if(!X) return h+'<div class="card soon">'+t('loading')+'</div></main>';
   h+=xmDppBanner();
-  h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['docs','📄 '+xmT('tDocs')],['hours','⏱ '+xmT('tHours')]].map(function(x){
+  h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['docs','📄 '+xmT('tDocs')],['hours','⏱ '+xmT('tHours')],['paid','💸 '+xpT('tab')]].map(function(x){
     return '<button class="chip'+(tab===x[0]?' on':'')+'" onclick="S.xmTab=\''+x[0]+'\';render()">'+x[1]+'</button>'; }).join('')+'</div>';
   if(tab==='plan') return h+xmPlanHtml()+'</main>';
   if(tab==='sched'||tab==='docs') return h+xmDocsHtml()+'</main>';
   if(tab==='hours') return h+xmHoursHtml()+'</main>';
+  if(tab==='paid') return h+xpHtml()+'</main>';
   return h+xmPeopleHtml()+'</main>';
 }
 function xmTotals(p){ var X=S.xm, paid=0, pay=0, n=0; X.days.forEach(function(d){ var v=xmBill(p,d); if(v>0){ var pd=Math.round(v*0.97*100)/100; paid+=pd; pay+=Math.round(pd*X.rate); n++; } }); return {days:n,paid:paid,pay:pay}; }
@@ -2531,6 +2532,59 @@ var tg_render=render; render=function(){
   tg_render();
   if(S.page==='codes'){ var v=document.getElementById('view'); if(v&&!document.getElementById('tgCard')){ var d=document.createElement('div'); d.id='tgCard'; d.innerHTML=tgCardHtml(); var m=v.querySelector('main'); if(m) m.appendChild(d); } }
 };
+/* 12.12.2026: 💸 Paid – Christmas salaries paid per person per day (grid like the Plan) */
+var XP_TX={en:{tab:'Paid',lead:'Each worked day shows the pay (hours −3 % × rate). Click a day to mark it paid ✓ – click again to undo. It saves straight away.',toPay:'To pay',paid:'Paid',all:'✓ Pay all',allQ:'Mark all unpaid days of {n} as paid ({k} Kč)?',none:'No Christmas worker has hours yet.',sum:'Total',chg:'Hours changed after it was marked paid – paid {a} Kč, now {b} Kč.',paidOn:'paid on',onlyAll:'Only to pay',people:'people',so:'Paid so far',dpaid:'days paid'},
+ cs:{tab:'Vyplaceno',lead:'U každého odpracovaného dne je částka (hodiny −3 % × sazba). Klepnutím den označíte jako vyplacený ✓ – dalším klepnutím zrušíte. Ukládá se hned.',toPay:'K výplatě',paid:'Vyplaceno',all:'✓ Vyplatit vše',allQ:'Označit všechny nevyplacené dny – {n} jako vyplacené ({k} Kč)?',none:'Zatím žádný vánoční pracovník nemá hodiny.',sum:'Celkem',chg:'Hodiny se změnily po označení – vyplaceno {a} Kč, nyní {b} Kč.',paidOn:'vyplaceno',onlyAll:'Jen k výplatě',people:'lidí',so:'Zatím vyplaceno',dpaid:'vyplacených dnů'},
+ uk:{tab:'Виплачено',lead:'Для кожного відпрацьованого дня показана сума (години −3 % × ставка). Натисніть на день, щоб позначити виплату ✓ – ще раз, щоб скасувати. Зберігається одразу.',toPay:'До виплати',paid:'Виплачено',all:'✓ Виплатити все',allQ:'Позначити всі невиплачені дні – {n} як виплачені ({k} Kč)?',none:'Поки що жоден різдвяний працівник не має годин.',sum:'Разом',chg:'Години змінилися після позначки – виплачено {a} Kč, зараз {b} Kč.',paidOn:'виплачено',onlyAll:'Лише до виплати',people:'людей',so:'Виплачено загалом',dpaid:'виплачених днів'}};
+function xpT(k){ var L=XP_TX[S.lang]||XP_TX.en; return L[k]||XP_TX.en[k]; }
+function xpDay(p,d){ var b=xmBill(p,d); if(!(b>0)) return null; var h=Math.round(b*0.97*100)/100; return {h:h,kc:Math.round(h*S.xm.rate)}; }
+function xpMark(p,d){ return ((S.xm.paid||{})[p.th.toUpperCase()]||{})[d]||null; }
+function xpRow(p){ var X=S.xm, tp=0, pd=0, open=[];
+  X.days.forEach(function(d){ var v=xpDay(p,d), m=xpMark(p,d); if(m) pd+=m.kc; else if(v){ tp+=v.kc; open.push({th:p.th,d:d,h:v.h,kc:v.kc}); } });
+  return {toPay:tp,paid:pd,open:open}; }
+function xpToggle(i,d){ var p=S.xpList[i], m=xpMark(p,d), v=xpDay(p,d);
+  if(m) xmRun('setXmasPaid',[[{th:p.th,d:d}],false]);
+  else if(v) xmRun('setXmasPaid',[[{th:p.th,d:d,h:v.h,kc:v.kc}],true]); }
+function xpAll(i){ var p=S.xpList[i], R=xpRow(p); if(!R.open.length) return;
+  if(!confirm(xpT('allQ').replace('{n}',p.name).replace('{k}',xmKc(R.toPay)))) return;
+  xmRun('setXmasPaid',[R.open,true]); }
+function xpHtml(){
+  var X=S.xm, today=ofToday();
+  var L=(X.people||[]).filter(function(p){ return X.days.some(function(d){ return xpDay(p,d)||xpMark(p,d); }); }).sort(pByP);
+  if(S.xpOnly) L=L.filter(function(p){ return xpRow(p).toPay>0; });
+  S.xpList=L;
+  var last=X.lastData&&X.lastData<X.to?X.lastData:X.to, days=X.days.filter(function(d){ return d<=last; });
+  var wd=function(iso){ var p=iso.split('-'); return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{weekday:'short'}); };
+  var TP=0, PD=0;
+  var rows=L.map(function(p,i){ var R=xpRow(p); TP+=R.toPay; PD+=R.paid;
+    return '<tr><td style="position:sticky;left:0;background:var(--card,#fff);z-index:1;white-space:nowrap"><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+(p.status&&p.status!=='Active'?' · '+esc(p.status):'')+(p.acc?' · 🏦 '+esc(p.acc):'')+'</div></td>'+
+      days.map(function(d){ var v=xpDay(p,d), m=xpMark(p,d);
+        if(!v&&!m) return '<td style="padding:2px"><div style="width:62px;min-height:30px"></div></td>';
+        var chg=m&&v&&m.kc!==v.kc, tip=m?xpT('paidOn')+' '+m.on+(chg?' · '+xpT('chg').replace('{a}',xmKc(m.kc)).replace('{b}',xmKc(v.kc)):''):(v.h.toFixed(2)+' h');
+        var st=m?'background:#1f8a4c;color:#fff;border:1px solid #1f8a4c':'background:transparent;color:inherit;border:2px solid #e0a100';
+        return '<td style="padding:2px"><button title="'+esc(tip)+'" onclick="xpToggle('+i+',\''+d+'\')" style="width:62px;min-height:30px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;'+st+'">'+(m?'✓ ':'')+xmKc(m?m.kc:v.kc)+(chg?' ⚠':'')+'</button></td>'; }).join('')+
+      '<td class="n" style="white-space:nowrap"><b style="color:'+(R.toPay?'#b26a00':'inherit')+'">'+xmKc(R.toPay)+'</b></td><td class="n" style="white-space:nowrap">'+xmKc(R.paid)+'</td>'+
+      '<td>'+(R.open.length?'<button class="btn" style="min-height:30px;padding:4px 10px;font-size:12px;white-space:nowrap" onclick="xpAll('+i+')">'+esc(xpT('all'))+'</button>':'')+'</td></tr>'; }).join('');
+  var head='<tr><th style="position:sticky;left:0;background:var(--card,#fff);z-index:2">'+t('name')+'</th>'+days.map(function(d){ return '<th style="text-align:center;font-size:11px;'+(d===today?'background:#fff4c2;color:#141823':'')+'">'+esc(wd(d))+'<br>'+esc(xmDM(d))+'</th>'; }).join('')+
+    '<th class="n">'+esc(xpT('toPay'))+'</th><th class="n">'+esc(xpT('paid'))+'</th><th></th></tr>';
+  return '<div class="card"><div class="cardh" style="flex-wrap:wrap;gap:10px"><div><h2>💸 '+esc(xpT('tab'))+' · '+L.length+' '+esc(xpT('people'))+'</h2><div class="muted" style="font-size:13px">'+esc(xpT('lead'))+'</div></div>'+
+    '<span style="margin-left:auto;font-size:14px">'+esc(xpT('toPay'))+': <b style="color:#b26a00">'+xmKc(TP)+' Kč</b> · '+esc(xpT('paid'))+': <b style="color:#1f8a4c">'+xmKc(PD)+' Kč</b></span>'+
+    '<button class="chip'+(S.xpOnly?' on':'')+'" onclick="S.xpOnly=!S.xpOnly;render()">'+esc(xpT('onlyAll'))+'</button>'+pSortBtn()+'</div>'+
+    '<div class="muted" style="font-size:12px;padding:0 16px 8px">'+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–')+'</div>'+
+    (L.length?'<div class="scroll"><table>'+head+rows+'</table></div>':'<div class="muted" style="padding:6px 16px 14px">'+esc(xpT('none'))+'</div>')+'</div>'+xpLogHtml();
+}
+/* paid so far – grouped by the day it was paid */
+function xpLogHtml(){
+  var X=S.xm, by={}, names={}, tot=0, n=0;
+  (X.people||[]).forEach(function(p){ names[p.th.toUpperCase()]=p.name; });
+  Object.keys(X.paid||{}).forEach(function(th){ var M=X.paid[th]; Object.keys(M).forEach(function(d){ var m=M[d], k=m.on||'–';
+    var g=by[k]=by[k]||{kc:0,days:0,ppl:{}}; g.kc+=m.kc; g.days++; g.ppl[names[th]||th]=(g.ppl[names[th]||th]||0)+m.kc; tot+=m.kc; n++; }); });
+  var keys=Object.keys(by).sort(function(a,b){ var f=function(x){ return x.split('.').reverse().join(''); }; return f(b).localeCompare(f(a)); });
+  if(!keys.length) return '';
+  return '<div class="card"><div class="cardh"><h2>🧾 '+esc(xpT('so'))+': '+xmKc(tot)+' Kč</h2><span class="muted" style="margin-left:auto;font-size:13px">'+n+' '+esc(xpT('dpaid'))+'</span></div><div class="scroll"><table><tr><th>'+esc(xpT('paidOn'))+'</th><th class="n">Kč</th><th>'+t('name')+'</th></tr>'+
+    keys.map(function(k){ var g=by[k]; return '<tr><td style="white-space:nowrap"><b>'+esc(k)+'</b></td><td class="n"><b>'+xmKc(g.kc)+'</b></td><td style="font-size:13px">'+Object.keys(g.ppl).sort(function(a,b){ return a.localeCompare(b); }).map(function(nm){ return esc(nm)+' '+xmKc(g.ppl[nm]); }).join(' · ')+'</td></tr>'; }).join('')+
+    '<tr style="font-weight:700;background:var(--soft)"><td>'+esc(xpT('sum'))+'</td><td class="n">'+xmKc(tot)+'</td><td></td></tr></table></div></div>';
+}
 /* hours & pay */
 function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(pByPP); }
 function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;

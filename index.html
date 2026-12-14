@@ -2398,9 +2398,9 @@ function xmSchedHtml(){
     '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark" onclick="fxCopy(S.xmSchedTxt)">'+esc(xmT('copy'))+'</button></div></div>';
 }
 /* 10.12.2026: 🎄 Docs tab = schedule (same look as the normal Docs schedule) + hours for the office */
-(function(){ var A={en:{acc:'Bank account',noAcc:'bank account missing',tDocs:'Docs',xdSched:'Schedule',xdSchedW:'For the chosen day – copy and send to the group.',xdOff:'Hours for the office',xdOffW:'Name, bank account, hours after −3 % and amount for the chosen day – copy and send to the office.',xdNoAcc:'no account',xdTitle:'Christmas workers',xdHours:'hours',xdAfter:'after −3 %',xdNone:'(nobody has hours on this day yet)'},
-  cs:{acc:'Bankovní účet',noAcc:'chybí bankovní účet',tDocs:'Dokumenty',xdSched:'Rozpis',xdSchedW:'Pro vybraný den – zkopírujte a pošlete do skupiny.',xdOff:'Hodiny pro kancelář',xdOffW:'Jméno, účet, hodiny po −3 % a částka za vybraný den – zkopírujte a pošlete do kanceláře.',xdNoAcc:'bez účtu'},
-  uk:{acc:'Банківський рахунок',noAcc:'немає банківського рахунку',tDocs:'Документи',xdSched:'Розклад',xdSchedW:'На вибраний день – скопіюйте й надішліть у групу.',xdOff:'Години для офісу',xdOffW:'Ім’я, рахунок, години після −3 % і сума за вибраний день – скопіюйте й надішліть в офіс.',xdNoAcc:'без рахунку'}};
+(function(){ var A={en:{acc:'Bank account',noAcc:'bank account missing',tDocs:'Docs',xdSched:'Schedule',xdSchedW:'For the chosen day – copy and send to the group.',xdOff:'Hours for the office',xdOffW:'Name, bank account, hours after −3 % and amount for the chosen day, or from – to for several days (one line per person with the sum) – copy and send to the office.',xdNoAcc:'no account',xdTitle:'Christmas workers',xdHours:'hours',xdAfter:'after −3 %',xdNone:'(nobody has hours on this day yet)'},
+  cs:{acc:'Bankovní účet',noAcc:'chybí bankovní účet',tDocs:'Dokumenty',xdSched:'Rozpis',xdSchedW:'Pro vybraný den – zkopírujte a pošlete do skupiny.',xdOff:'Hodiny pro kancelář',xdOffW:'Jméno, účet, hodiny po −3 % a částka za vybraný den, nebo od – do za více dní (jeden řádek na osobu se součtem) – zkopírujte a pošlete do kanceláře.',xdNoAcc:'bez účtu'},
+  uk:{acc:'Банківський рахунок',noAcc:'немає банківського рахунку',tDocs:'Документи',xdSched:'Розклад',xdSchedW:'На вибраний день – скопіюйте й надішліть у групу.',xdOff:'Години для офісу',xdOffW:'Ім’я, рахунок, години після −3 % і сума за вибраний день або з – по за кілька днів (один рядок на людину із сумою) – скопіюйте й надішліть в офіс.',xdNoAcc:'без рахунку'}};
   Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; Object.keys(A[k]).forEach(function(x){ XM_TX[k][x]=A[k][x]; }); }); })();
 function xmClamp(d){ var X=S.xm; if(d<X.from) d=X.from; if(d>X.to) d=X.to; return d; }
 function xmSchedDoc(iso,lang){
@@ -2413,18 +2413,30 @@ function xmSchedDoc(iso,lang){
   if(other.length){ other.forEach(function(p){ L.push({t:th(p)+' – '+xmCell(p,iso)}); }); L.push({t:''}); }
   L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); A.filter(function(p){ return xmCell(p,iso)==='-'; }).forEach(function(p){ L.push({t:th(p)}); });
   return L; }
-function xmOfficeDoc(iso){ var R=xmDayRows(iso), tp=0, L=[];
+/* 14.12.2026: office hours for a range of days (from – to): one line per person with the sum */
+function xmRangeRows(a,b){ var X=S.xm, by={}, out=[];
+  X.days.filter(function(d){ return d>=a&&d<=b; }).forEach(function(d){ xmDayRows(d).forEach(function(r){ var k=r.p.th; var o=by[k]; if(!o){ o=by[k]={p:r.p,paid:0,pay:0,days:0}; out.push(o); } o.paid+=r.paid; o.pay+=r.pay; o.days++; }); });
+  return out.sort(pByPP); }
+function xmOfficeDoc(iso,iso2){ if(iso2&&iso2>iso) return xmOfficeRange(iso,iso2); var R=xmDayRows(iso), tp=0, L=[];
   L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
   var tk=0; R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'}); });
   if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
   return L; }
+function xmOfficeRange(a,b){ var R=xmRangeRows(a,b), tp=0, tk=0, L=[], f=function(x){ return x.split('-').reverse().join('.'); };
+  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+f(a).slice(0,6)+' – '+f(b),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
+  if(!R.length) L.push({t:xmT('xdNone')});
+  R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+r.days+' '+xmRgT(r.days)+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'}); });
+  if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
+  return L; }
+function xmRgT(n){ var T={en:['day','days'],cs:['den','dny','dní'],uk:['день','дні','днів']}[S.lang]||['day','days'];
+  if(T.length===2) return n===1?T[0]:T[1]; return n===1?T[0]:(n>=2&&n<=4?T[1]:T[2]); }
 function xmDocBody(L){ return L.map(function(l,i){ var head=/HEADING|TITLE/.test(l.h); var st=(i===0&&(head||l.b))?'font-size:18px;font-weight:700;margin:0 0 8px':head?'font-size:15px;font-weight:700;margin:12px 0 2px':l.b?'font-weight:700;margin:8px 0 0':'margin:0';
   return l.t?'<p style="'+st+'">'+esc(l.t)+'</p>':'<div style="height:8px"></div>'; }).join(''); }
 function xmDocsHtml(){
-  var X=S.xm, sd=S.xmSD=xmClamp(S.xmSD||xmIsoAdd(ofToday(),1)), od=S.xmOD=xmClamp(S.xmOD||xmDefDay()), lg=dtSchedLang();
+  var X=S.xm, sd=S.xmSD=xmClamp(S.xmSD||xmIsoAdd(ofToday(),1)), od=S.xmOD=xmClamp(S.xmOD||xmDefDay()), od2=S.xmOD2&&S.xmOD2>od?xmClamp(S.xmOD2):od, lg=dtSchedLang();
   var SL=lg==='both'?xmSchedDoc(sd,'en').concat([{t:''},{t:'— — —'},{t:''}]).concat(xmSchedDoc(sd,'uk')):xmSchedDoc(sd,lg);
-  var OL=xmOfficeDoc(od);
+  var OL=xmOfficeDoc(od,od2);
   S.xmSchedTxt=SL.map(function(l){ return l.t; }).join('\n'); S.xmSchedL=SL; S.xmOffTxt=OL.map(function(l){ return l.t; }).join('\n');
   var card=function(color,title,sub,ctrl,L,copy,dis,extra){ return '<div class="card"><div style="padding:12px 16px;color:#fff;background:'+color+';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">'+title+'</b>'+ctrl+'</div>'+
     '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+sub+'</div>'+
@@ -2435,7 +2447,7 @@ function xmDocsHtml(){
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start">'+
     card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false,tgBtn('xmas'))+
     p1Card('xm',xmSchedDoc(sd,'en'),xmSchedDoc(sd,'uk'))+
-    card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),date(od,'xmOD'),OL,'S.xmOffTxt',!xmDayRows(od).length)+
+    card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),'<span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="date" value="'+od+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmOD=this.value;if(S.xmOD2&&S.xmOD2<this.value)S.xmOD2=null;render()"><span>–</span><input type="date" value="'+od2+'" min="'+od+'" max="'+X.to+'" onchange="S.xmOD2=this.value;render()"></span>',OL,'S.xmOffTxt',!xmRangeRows(od,od2).length)+
     xmAccCard()+xmDppCard()+'</div>';
 }
 /* 10.12.2026: 🏦 bank accounts of the Christmas workers for the office */

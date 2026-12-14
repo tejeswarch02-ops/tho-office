@@ -2309,14 +2309,15 @@ function xmPeopleHtml(){
     return '<tr style="'+(moved||left?'opacity:.55':'')+'"><td><b>'+esc(p.name)+'</b><div class="muted" style="font-size:11px">'+esc(p.th)+(p.phone?' · '+esc(p.phone):'')+'</div><div style="font-size:11px">'+(p.acc?'🏦 '+esc(p.acc):'<span style="color:#c62828">🏦 '+esc(xmT('noAcc'))+'</span>')+'</div></td><td>'+esc(p.group||'–')+'</td>'+
       '<td class="n">'+T.days+'</td><td class="n">'+xmF(T.paid)+'</td><td class="n"><b style="'+(T.pay>=XM_DPP_LIMIT?'color:#c62828':T.pay>=XM_DPP_WARN?'color:#b07d00':'')+'">'+xmKc(T.pay)+(T.pay>=XM_DPP_LIMIT?' ⚠':T.pay>=XM_DPP_WARN?' ●':'')+'</b>'+(T.pay>=XM_DPP_LIMIT&&p.dppSent?'<div class="muted" style="font-size:10px">'+esc(xmT('dpTold'))+'</div>':'')+'</td>'+
       '<td style="text-align:center">'+(moved?'✓':'<input type="checkbox" style="width:18px;height:18px"'+(p.stays?' checked':'')+' onchange="xmRun(\'setXmasFlag\',['+p.row+',\'stays\',this.checked])" aria-label="'+esc(xmT('stays'))+'">')+'</td>'+
+      '<td style="text-align:center;white-space:nowrap"><input type="checkbox" style="width:18px;height:18px"'+(p.shoes>0?' checked':'')+(p.shoesDed?' disabled':'')+' onchange="xmRun(\'setXmasFlag\',['+p.row+',\'shoes\',this.checked?XM_SHOES:0])" aria-label="'+esc(shT('col'))+'">'+(p.shoes>0?'<div style="font-size:10px;'+(p.shoesDed?'color:#1f8a4c':'color:#b26a00')+'">−'+xmKc(p.shoes)+' · '+esc(p.shoesDed?shT('ded')+' '+p.shoesDed.slice(0,6):shT('due'))+'</div>':'')+'</td>'+
       '<td>'+esc(moved?p.status:left?xmT('left'):xmT('active'))+'</td>'+
       '<td style="white-space:nowrap">'+(moved?'':tgXmBtn(p)+' ')+(moved?'':'<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="S.xmEdit=S.xm.people.filter(function(x){return x.row==='+p.row+';})[0];render();window.scrollTo(0,0)">'+esc(xmT('edit'))+'</button> '+
         '<button class="btn" style="min-height:28px;padding:2px 10px;font-size:12px" onclick="xmRun(\'setXmasFlag\',['+p.row+',\'status\',\''+(left?'Active':'Left')+'\'])">'+esc(left?xmT('markActive'):xmT('markLeft'))+'</button>')+'</td></tr>'; }).join('');
   var tot=P.reduce(function(a,p){ var T=xmTotals(p); a.paid+=T.paid; a.pay+=T.pay; return a; },{paid:0,pay:0});
   return form+'<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>🎄 '+esc(xmT('xm'))+' · '+xmActive().length+' '+esc(xmT('active')).toLowerCase()+'</h2>'+pSortBtn()+
     '<button class="btn dark" style="margin-left:auto"'+(ticked.length&&!S.xmBusy?'':' disabled')+' onclick="xmMove()">➡ '+esc(xmT('move'))+' ('+ticked.length+')</button></div>'+
-    (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(xmT('grp'))+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th><th>'+esc(xmT('stays'))+'</th><th>'+esc(xmT('status'))+'</th><th></th></tr>'+rows+
-      '<tr style="font-weight:700;background:var(--soft)"><td colspan="3">'+esc(xmT('total'))+' ('+esc(xmT('whole'))+')</td><td class="n">'+xmF(tot.paid)+'</td><td class="n">'+xmKc(tot.pay)+'</td><td colspan="3"></td></tr></table></div>'
+    (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(xmT('grp'))+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th><th>'+esc(xmT('stays'))+'</th><th>'+esc(shT('col'))+'</th><th>'+esc(xmT('status'))+'</th><th></th></tr>'+rows+
+      '<tr style="font-weight:700;background:var(--soft)"><td colspan="3">'+esc(xmT('total'))+' ('+esc(xmT('whole'))+')</td><td class="n">'+xmF(tot.paid)+'</td><td class="n">'+xmKc(tot.pay)+'</td><td colspan="4"></td></tr></table></div>'
       :'<div class="muted" style="padding:10px 16px 16px">'+esc(xmT('none'))+'</div>')+'</div>';
 }
 function xmSave(){ var E=S.xmEdit, p={row:E&&E.row||0,name:ofV('xm_name').trim(),id:ofV('xm_id').trim(),group:ofV('xm_grp'),phone:ofV('xm_phone').trim(),acc:ofV('xm_acc').trim()};
@@ -2417,16 +2418,24 @@ function xmSchedDoc(iso,lang){
 function xmRangeRows(a,b){ var X=S.xm, by={}, out=[];
   X.days.filter(function(d){ return d>=a&&d<=b; }).forEach(function(d){ xmDayRows(d).forEach(function(r){ var k=r.p.th; var o=by[k]; if(!o){ o=by[k]={p:r.p,paid:0,pay:0,days:0}; out.push(o); } o.paid+=r.paid; o.pay+=r.pay; o.days++; }); });
   return out.sort(pByPP); }
+/* 14.12.2026: 👟 work shoes – 600 Kč taken off the next payment (tick per person) */
+var XM_SHOES=600;
+var SH_TX={en:{col:'👟 Shoes',due:'to deduct',ded:'deducted',line:'shoes',q:'Mark the shoes ({k} Kč) of {n} as deducted?',uq:'Undo: shoes of {n} not deducted yet?',sum:'Shoes deducted',bank:'Paid by bank'},
+ cs:{col:'👟 Boty',due:'k odečtení',ded:'odečteno',line:'boty',q:'Označit boty ({k} Kč) – {n} jako odečtené?',uq:'Zpět: boty – {n} ještě neodečteny?',sum:'Odečtené boty',bank:'Vyplaceno na účet'},
+ uk:{col:'👟 Взуття',due:'до утримання',ded:'утримано',line:'взуття',q:'Позначити взуття ({k} Kč) – {n} як утримане?',uq:'Скасувати: взуття – {n} ще не утримано?',sum:'Утримано за взуття',bank:'Виплачено на рахунок'}};
+function shT(k){ var L=SH_TX[S.lang]||SH_TX.en; return L[k]||SH_TX.en[k]; }
+function xmShoesDue(p){ return p&&p.shoes>0&&!p.shoesDed ? p.shoes : 0; }
+function xmShoesLine(p,kc){ var d=xmShoesDue(p); return d? ' – '+xmKc(kc)+' Kč − 👟 '+shT('line')+' '+xmKc(d)+' Kč = '+xmKc(kc-d)+' Kč' : ' – '+xmKc(kc)+' Kč'; }
 function xmOfficeDoc(iso,iso2){ if(iso2&&iso2>iso) return xmOfficeRange(iso,iso2); var R=xmDayRows(iso), tp=0, L=[];
   L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
-  var tk=0; R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'}); });
+  var tk=0; R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay-xmShoesDue(r.p); L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h'+xmShoesLine(r.p,r.pay)}); });
   if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
   return L; }
 function xmOfficeRange(a,b){ var R=xmRangeRows(a,b), tp=0, tk=0, L=[], f=function(x){ return x.split('-').reverse().join('.'); };
   L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+f(a).slice(0,6)+' – '+f(b),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
-  R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+r.days+' '+xmRgT(r.days)+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'}); });
+  R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay-xmShoesDue(r.p); L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+r.days+' '+xmRgT(r.days)+' – '+xmF(r.paid)+' h'+xmShoesLine(r.p,r.pay)}); });
   if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
   return L; }
 function xmRgT(n){ var T={en:['day','days'],cs:['den','dny','dní'],uk:['день','дні','днів']}[S.lang]||['day','days'];
@@ -2500,9 +2509,9 @@ function xmDppCard(){ var D=xmDpp(), list=D.todo;
     '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(list.length?'':' disabled')+' onclick="fxCopy(S.xmDppTxt)">'+esc(xmT('copy'))+'</button>'+
     '<button class="btn"'+(list.length&&!S.xmBusy?'':' disabled')+' onclick="xmRun(\'setXmasDppSent\',[S.xmDppRows,true],function(){ toast(xmT(\'dpDone\')); })">✓ '+esc(xmT('dpMark'))+'</button></div></div>'; }
 /* 10.12.2026: 📣 Telegram – THO Office queues the posts, the bot (THO_CH telegram.gs) sends them within a minute */
-var TG_TX={en:{beatOk:'🤖 Telegram bot active · {t}',beatBad:'🤖 Telegram bot silent since {t}',beatFix:'Open the sheet › 🤖 Telegram › Status and check the appRefreshCheck trigger (every minute).',btn:'Telegram',askSched:'Post tomorrow\'s schedule in Telegram › 📅 Daily schedule?',askXmas:'Post this schedule in Telegram › 🎄 Christmas team schedule?',queued:'📨 Given to the bot – it posts within a minute',sent:'✓ Posted in Telegram',err:'Telegram: ',noBot:'The bot is not connected yet',link:'Telegram link',linkCopied:'Link copied – send it to {n}. They open it and press Start.',linked:'Telegram connected',card:'Telegram',bot:'Bot',notConn:'not connected – sheet menu 🤖 Telegram › Set bot token',linkedN:'Connected',notLinked:'Not connected yet',last:'Last posts',none:'–',sched:'Schedule',xmas:'Christmas',wait:'waiting',sentS:'sent',errS:'error',hint:'Workers connect in the worker app › My details › Connect Telegram. Christmas workers: 📲 button on the Christmas People list.'},
- cs:{btn:'Telegram',askSched:'Zveřejnit zítřejší rozpis v Telegramu › 📅 Denní rozpis?',askXmas:'Zveřejnit tento rozpis v Telegramu › 🎄 Rozpis vánočního týmu?',queued:'📨 Předáno botovi – zveřejní do minuty',sent:'✓ Zveřejněno v Telegramu',err:'Telegram: ',noBot:'Bot ještě není připojen',link:'Odkaz Telegram',linkCopied:'Odkaz zkopírován – pošlete ho {n}. Otevře ho a stiskne Start.',linked:'Telegram propojen',card:'Telegram',bot:'Bot',notConn:'nepřipojen – menu tabulky 🤖 Telegram › Set bot token',linkedN:'Propojeno',notLinked:'Zatím nepropojeno',last:'Poslední příspěvky',none:'–',sched:'Rozpis',xmas:'Vánoce',wait:'čeká',sentS:'odesláno',errS:'chyba',beatOk:'🤖 Telegram bot aktivní · {t}',beatBad:'🤖 Telegram bot je potichu od {t}',beatFix:'Otevřete tabulku › 🤖 Telegram › Status a zkontrolujte spouštěč appRefreshCheck (každou minutu).',hint:'Pracovníci se propojí v aplikaci › Moje údaje › Propojit Telegram. Vánoční: tlačítko 📲 v seznamu vánočních lidí.'},
- uk:{beatOk:'🤖 Telegram-бот активний · {t}',beatBad:'🤖 Telegram-бот мовчить з {t}',beatFix:'Відкрийте таблицю › 🤖 Telegram › Status і перевірте тригер appRefreshCheck (щохвилини).',btn:'Telegram',askSched:'Опублікувати завтрашній розклад у Telegram › 📅 Щоденний розклад?',askXmas:'Опублікувати цей розклад у Telegram › 🎄 Розклад різдвяної команди?',queued:'📨 Передано боту – опублікує протягом хвилини',sent:'✓ Опубліковано в Telegram',err:'Telegram: ',noBot:'Бот ще не підключений',link:'Посилання Telegram',linkCopied:'Посилання скопійовано – надішліть його {n}. Відкриває і натискає Start.',linked:'Telegram підключено',card:'Telegram',bot:'Бот',notConn:'не підключено – меню таблиці 🤖 Telegram › Set bot token',linkedN:'Підключено',notLinked:'Ще не підключено',last:'Останні публікації',none:'–',sched:'Розклад',xmas:'Різдво',wait:'очікує',sentS:'надіслано',errS:'помилка',hint:'Працівники підключаються в застосунку › Мої дані › Підключити Telegram. Різдвяні: кнопка 📲 у списку різдвяних.'}};
+var TG_TX={en:{beatOk:'🤖 Telegram bot active · {t}',beatBad:'🤖 Telegram bot silent since {t}',beatFix:'Open the sheet › 🤖 Telegram › Status and check the appRefreshCheck trigger (every minute).',btn:'Telegram',askSched:'Post tomorrow\'s schedule in Telegram › 📅 Daily schedule?',askXmas:'Post this schedule in Telegram › 🎄 Christmas team schedule?',queued:'📨 Given to the bot – it posts within a minute',sent:'✓ Posted in Telegram',err:'Telegram: ',noBot:'The bot is not connected yet',link:'Telegram link',linkCopied:'Link copied – send it to {n}. They open it and press Start.',linked:'Telegram connected',card:'Telegram',bot:'Bot',notConn:'not connected – sheet menu 🤖 Telegram › Set bot token',linkedN:'Connected',notLinked:'Not connected yet',last:'Last posts',none:'–',sched:'Schedule',xmas:'Christmas',wait:'waiting',sentS:'sent',errS:'error',hint:'Workers connect in the worker app › Details › Connect Telegram. Christmas workers: 📲 button on the Christmas People list.'},
+ cs:{btn:'Telegram',askSched:'Zveřejnit zítřejší rozpis v Telegramu › 📅 Denní rozpis?',askXmas:'Zveřejnit tento rozpis v Telegramu › 🎄 Rozpis vánočního týmu?',queued:'📨 Předáno botovi – zveřejní do minuty',sent:'✓ Zveřejněno v Telegramu',err:'Telegram: ',noBot:'Bot ještě není připojen',link:'Odkaz Telegram',linkCopied:'Odkaz zkopírován – pošlete ho {n}. Otevře ho a stiskne Start.',linked:'Telegram propojen',card:'Telegram',bot:'Bot',notConn:'nepřipojen – menu tabulky 🤖 Telegram › Set bot token',linkedN:'Propojeno',notLinked:'Zatím nepropojeno',last:'Poslední příspěvky',none:'–',sched:'Rozpis',xmas:'Vánoce',wait:'čeká',sentS:'odesláno',errS:'chyba',beatOk:'🤖 Telegram bot aktivní · {t}',beatBad:'🤖 Telegram bot je potichu od {t}',beatFix:'Otevřete tabulku › 🤖 Telegram › Status a zkontrolujte spouštěč appRefreshCheck (každou minutu).',hint:'Pracovníci se propojí v aplikaci › Údaje › Propojit Telegram. Vánoční: tlačítko 📲 v seznamu vánočních lidí.'},
+ uk:{beatOk:'🤖 Telegram-бот активний · {t}',beatBad:'🤖 Telegram-бот мовчить з {t}',beatFix:'Відкрийте таблицю › 🤖 Telegram › Status і перевірте тригер appRefreshCheck (щохвилини).',btn:'Telegram',askSched:'Опублікувати завтрашній розклад у Telegram › 📅 Щоденний розклад?',askXmas:'Опублікувати цей розклад у Telegram › 🎄 Розклад різдвяної команди?',queued:'📨 Передано боту – опублікує протягом хвилини',sent:'✓ Опубліковано в Telegram',err:'Telegram: ',noBot:'Бот ще не підключений',link:'Посилання Telegram',linkCopied:'Посилання скопійовано – надішліть його {n}. Відкриває і натискає Start.',linked:'Telegram підключено',card:'Telegram',bot:'Бот',notConn:'не підключено – меню таблиці 🤖 Telegram › Set bot token',linkedN:'Підключено',notLinked:'Ще не підключено',last:'Останні публікації',none:'–',sched:'Розклад',xmas:'Різдво',wait:'очікує',sentS:'надіслано',errS:'помилка',hint:'Працівники підключаються в застосунку › Дані › Підключити Telegram. Різдвяні: кнопка 📲 у списку різдвяних.'}};
 function tgT(k){ var L=TG_TX[S.lang]||TG_TX.en; return L[k]||TG_TX.en[k]||k; }
 function tgLoad(cb){ google.script.run.withSuccessHandler(function(x){ S.tg=x; if(cb) cb(x); else render(); }).withFailureHandler(function(){ S.tg={bot:'',queue:[],links:{}}; }).getTgState(); }
 function tgEsc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -2553,13 +2562,14 @@ function xpDay(p,d){ var b=xmBill(p,d); if(!(b>0)) return null; var h=Math.round
 function xpMark(p,d){ return ((S.xm.paid||{})[p.th.toUpperCase()]||{})[d]||null; }
 function xpRow(p){ var X=S.xm, tp=0, pd=0, open=[];
   X.days.forEach(function(d){ var v=xpDay(p,d), m=xpMark(p,d); if(m) pd+=m.kc; else if(v){ tp+=v.kc; open.push({th:p.th,d:d,h:v.h,kc:v.kc}); } });
-  return {toPay:tp,paid:pd,open:open}; }
+  var sh=xmShoesDue(p); return {toPay:tp-sh,paid:pd,open:open,shoes:sh}; }
+function xpShoes(i){ var p=S.xpList[i]; if(!p||!(p.shoes>0)) return; if(!confirm((p.shoesDed?shT('uq'):shT('q')).replace('{n}',p.name).replace('{k}',xmKc(p.shoes)))) return; xmRun('setXmasFlag',[p.row,'shoesDed',!p.shoesDed]); }
 function xpToggle(i,d){ var p=S.xpList[i], m=xpMark(p,d), v=xpDay(p,d);
   if(m){ S.xpEd={th:p.th,d:d,name:p.name}; render(); return; }
   else if(v) xmRun('setXmasPaid',[[{th:p.th,d:d,h:v.h,kc:v.kc}],true]); }
 function xpAll(i){ var p=S.xpList[i], R=xpRow(p); if(!R.open.length) return;
   if(!confirm(xpT('allQ').replace('{n}',p.name).replace('{k}',xmKc(R.toPay)))) return;
-  xmRun('setXmasPaid',[R.open,true]); }
+  xmRun('setXmasPaid',[R.open,true,R.shoes?p.row:0]); }
 function xpEdHtml(){ var E=S.xpEd; if(!E) return ''; var p=(S.xm.people||[]).filter(function(x){ return x.th===E.th; })[0]; if(!p){ S.xpEd=null; return ''; }
   var m=xpMark(p,E.d), v=xpDay(p,E.d); if(!m){ S.xpEd=null; return ''; }
   return '<div class="card" style="position:fixed;right:24px;bottom:24px;z-index:50;width:320px;box-shadow:0 10px 30px rgba(0,0,0,.35)"><div class="cardh"><div><h2 style="font-size:16px">✓ '+esc(E.name)+' · '+esc(xmDM(E.d))+'</h2><div class="muted" style="font-size:12px">'+esc(xpT('paidOn'))+' '+esc(m.on)+(v?' · '+esc(xpT('now'))+' '+xmKc(v.kc)+' Kč ('+v.h.toFixed(2)+' h)':'')+'</div></div><button class="btn" style="margin-left:auto" onclick="S.xpEd=null;render()">✕</button></div>'+
@@ -2570,7 +2580,7 @@ function xpUnpay(){ var E=S.xpEd; if(!E) return; S.xpEd=null; xmRun('setXmasPaid
 function xpHtml(){
   var X=S.xm, today=ofToday();
   var L=(X.people||[]).filter(function(p){ return X.days.some(function(d){ return xpDay(p,d)||xpMark(p,d); }); }).sort(pByP);
-  if(S.xpOnly) L=L.filter(function(p){ return xpRow(p).toPay>0; });
+  if(S.xpOnly) L=L.filter(function(p){ var R=xpRow(p); return R.open.length>0||R.shoes>0; });
   S.xpList=L;
   var last=X.lastData&&X.lastData<X.to?X.lastData:X.to, days=X.days.filter(function(d){ return d<=last; });
   var wd=function(iso){ var p=iso.split('-'); return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{weekday:'short'}); };
@@ -2583,7 +2593,8 @@ function xpHtml(){
         var st=m?'background:#1f8a4c;color:#fff;border:1px solid #1f8a4c':'background:transparent;color:inherit;border:2px solid #e0a100';
         return '<td style="padding:2px"><button title="'+esc(tip)+'" onclick="xpToggle('+i+',\''+d+'\')" style="width:62px;min-height:30px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;'+st+'">'+(m?'✓ ':'')+xmKc(m?m.kc:v.kc)+(chg?' ⚠':'')+'</button></td>'; }).join('')+
       '<td class="n" style="white-space:nowrap"><b style="color:'+(R.toPay?'#b26a00':'inherit')+'">'+xmKc(R.toPay)+'</b></td><td class="n" style="white-space:nowrap">'+xmKc(R.paid)+'</td>'+
-      '<td>'+(R.open.length?'<button class="btn" style="min-height:30px;padding:4px 10px;font-size:12px;white-space:nowrap" onclick="xpAll('+i+')">'+esc(xpT('all'))+'</button>':'')+'</td></tr>'; }).join('');
+      '<td style="white-space:nowrap">'+(R.open.length?'<button class="btn" style="min-height:30px;padding:4px 10px;font-size:12px;white-space:nowrap" onclick="xpAll('+i+')">'+esc(xpT('all'))+'</button> ':'')+
+        (p.shoes>0?'<button class="btn" title="'+esc(shT('col'))+'" style="min-height:30px;padding:4px 8px;font-size:11px;white-space:nowrap;'+(p.shoesDed?'border-color:#1f8a4c;color:#1f8a4c':'border-color:#e0a100;color:#b26a00')+'" onclick="xpShoes('+i+')">👟 −'+xmKc(p.shoes)+(p.shoesDed?' ✓':'')+'</button>':'')+'</td></tr>'; }).join('');
   var head='<tr><th style="position:sticky;left:0;background:var(--card,#fff);z-index:2">'+t('name')+'</th>'+days.map(function(d){ return '<th style="text-align:center;font-size:11px;'+(d===today?'background:#fff4c2;color:#141823':'')+'">'+esc(wd(d))+'<br>'+esc(xmDM(d))+'</th>'; }).join('')+
     '<th class="n">'+esc(xpT('toPay'))+'</th><th class="n">'+esc(xpT('paid'))+'</th><th></th></tr>';
   return '<div class="card"><div class="cardh" style="flex-wrap:wrap;gap:10px"><div><h2>💸 '+esc(xpT('tab'))+' · '+L.length+' '+esc(xpT('people'))+'</h2><div class="muted" style="font-size:13px">'+esc(xpT('lead'))+'</div></div>'+
@@ -2600,9 +2611,11 @@ function xpLogHtml(){
     var g=by[k]=by[k]||{kc:0,days:0,ppl:{}}; g.kc+=m.kc; g.days++; g.ppl[names[th]||th]=(g.ppl[names[th]||th]||0)+m.kc; tot+=m.kc; n++; }); });
   var keys=Object.keys(by).sort(function(a,b){ var f=function(x){ return x.split('.').reverse().join(''); }; return f(b).localeCompare(f(a)); });
   if(!keys.length) return '';
+  var shD=0, shN=[]; (X.people||[]).forEach(function(p){ if(p.shoes>0&&p.shoesDed){ shD+=p.shoes; shN.push(p.name+' '+xmKc(p.shoes)); } });
   return '<div class="card"><div class="cardh"><h2>🧾 '+esc(xpT('so'))+': '+xmKc(tot)+' Kč</h2><span class="muted" style="margin-left:auto;font-size:13px">'+n+' '+esc(xpT('dpaid'))+'</span></div><div class="scroll"><table><tr><th>'+esc(xpT('paidOn'))+'</th><th class="n">Kč</th><th>'+t('name')+'</th></tr>'+
     keys.map(function(k){ var g=by[k]; return '<tr><td style="white-space:nowrap"><b>'+esc(k)+'</b></td><td class="n"><b>'+xmKc(g.kc)+'</b></td><td style="font-size:13px">'+Object.keys(g.ppl).sort(function(a,b){ return a.localeCompare(b); }).map(function(nm){ return esc(nm)+' '+xmKc(g.ppl[nm]); }).join(' · ')+'</td></tr>'; }).join('')+
-    '<tr style="font-weight:700;background:var(--soft)"><td>'+esc(xpT('sum'))+'</td><td class="n">'+xmKc(tot)+'</td><td></td></tr></table></div></div>';
+    '<tr style="font-weight:700;background:var(--soft)"><td>'+esc(xpT('sum'))+'</td><td class="n">'+xmKc(tot)+'</td><td></td></tr>'+
+    (shD?'<tr><td>👟 '+esc(shT('sum'))+'</td><td class="n">−'+xmKc(shD)+'</td><td style="font-size:13px">'+shN.map(esc).join(' · ')+'</td></tr><tr style="font-weight:700"><td>'+esc(shT('bank'))+'</td><td class="n">'+xmKc(tot-shD)+'</td><td></td></tr>':'')+'</table></div></div>';
 }
 /* ===== 14.12.2026: 🚌 Transport – bus schedule pictures (Mon–Thu, Fri–Sun) → 🚌 Transport topic in Telegram ===== */
 ICONS.transport='🚌'; T.en.transport='Transport'; T.cs.transport='Doprava'; T.uk.transport='Транспорт';

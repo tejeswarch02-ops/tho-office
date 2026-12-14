@@ -902,7 +902,7 @@ function dtSchedLines(s,lang){ var L=[], ua=lang==='uk', dt=s.iso?dtDay(s.iso):n
   var day=dt?(ua?DT_UA_DAYS:DT_EN_DAYS)[dt.getDay()]:s.dayName;
   L.push({t:(ua?'Розклад на '+day+'('+s.date+')':'Schedule for '+day+'('+s.date+')')+' '+dtEmoji(s.iso),h:'HEADING1'}); L.push({t:''});
   [[ua?'КОМПЛЕКТАЦІЯ':'KOMPLETACE',s.komp||[]],[ua?'ЛОГІСТИКА':'LOGISTIKA',s.exp||[]]].forEach(function(g){ L.push({t:g[0],h:'HEADING2'}); L.push({t:''});
-    g[1].forEach(function(x){ L.push({t:x.short,h:'HEADING3'});   /* 14.12.2026: shift only, no time (early times change) */ x.people.slice().sort(pStrCmp).forEach(function(p){ L.push({t:ua?String(p).replace(/ – Sector /,' – Сектор '):p}); }); L.push({t:''}); }); });
+    g[1].forEach(function(x){ L.push({t:x.timing?x.short+'('+x.timing+')':x.short,h:'HEADING3'}); x.people.slice().sort(pStrCmp).forEach(function(p){ L.push({t:ua?String(p).replace(/ – Sector /,' – Сектор '):p}); }); L.push({t:''}); }); });
   L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); (s.off||[]).slice().sort(pStrCmp).forEach(function(p){ L.push({t:p}); });
   return L; }
 function docLines(k){ var D=S.docs&&S.docs.dt; if(!D) return {lines:[]}; var L=[];
@@ -2409,7 +2409,7 @@ function xmSchedDoc(iso,lang){
   L.push({t:(ua?'Розклад на ':'Schedule for ')+day+'('+iso.split('-').reverse().join('.')+') '+dtEmoji(iso),h:'HEADING1'}); L.push({t:''});
   [['komp',ua?'КОМПЛЕКТАЦІЯ':'KOMPLETACE'],['exp',ua?'ЛОГІСТИКА':'LOGISTIKA']].forEach(function(g){ L.push({t:g[1],h:'HEADING2'}); L.push({t:''});
     (S.xm.shifts||[]).filter(function(x){ return x.group===g[0]; }).forEach(function(x){ var ws=A.filter(function(p){ return xmCell(p,iso)===x.code; }); if(!ws.length) return;
-      L.push({t:x.code.split('_')[0],h:'HEADING3'}); ws.forEach(function(p){ L.push({t:th(p)}); }); L.push({t:''}); }); });
+      L.push({t:x.code.split('_')[0]+(x.time?'('+x.time+')':''),h:'HEADING3'}); ws.forEach(function(p){ L.push({t:th(p)}); }); L.push({t:''}); }); });
   var other=A.filter(function(p){ var v=xmCell(p,iso); return v&&!xmShift(v)&&v!=='-'; });
   if(other.length){ other.forEach(function(p){ L.push({t:th(p)+' – '+xmCell(p,iso)}); }); L.push({t:''}); }
   L.push({t:ua?'Вихідні':'Days off',h:'HEADING2'}); A.filter(function(p){ return xmCell(p,iso)==='-'; }).forEach(function(p){ L.push({t:th(p)}); });

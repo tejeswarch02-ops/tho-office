@@ -452,7 +452,9 @@ function planHtml(){
   var f=function(x){ return ('0'+x.getDate()).slice(-2)+'/'+('0'+(x.getMonth()+1)).slice(-2); };
   var wdn=function(x){ return x.toLocaleDateString(S.lang==='cs'?'cs-CZ':S.lang==='uk'?'uk-UA':'en-GB',{weekday:'short'}); };
   var q=S.planQ.toLowerCase();
+  var today0=ofToday();
   var ppl=P.people.filter(function(p){ var g=grpOf(p);
+    if(p.term&&p.term<=today0) return false;   /* 15.12.2026: terminated people leave the Plan at once */
     if(S.planGroup==='Komp'&&!g.komp) return false; if(S.planGroup==='Exp'&&!g.exp) return false; if(S.planGroup==='Training'&&!g.training) return false;
     return !q || (p.name+' '+p.th).toLowerCase().indexOf(q)>=0; }).sort(pByP);
   var tools='<div class="card"><div class="cardh" style="flex-wrap:wrap;gap:10px">'+

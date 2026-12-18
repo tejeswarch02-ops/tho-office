@@ -2702,6 +2702,28 @@ function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;
   var L=['🎄 '+xmT('xm')+' – '+iso.split('-').reverse().join('.')+' (−3 %, '+X.rate+' Kč/h)'];
   R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push((i+1)+'. '+r.p.name+' TH '+String(r.p.th).replace(/^TH_/,'')+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'); });
   L.push(xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč'); return L.join('\n'); }
+/* 18.12.2026: ✍ hours typed by hand – people whose hours are not in Data (e.g. new Exp people); −3 % and pay like the rest */
+var MN_TX={en:{h:'✍ Hours typed by hand',w:'For people whose hours are not in Data. Type the hours they worked (before −3 %) and press Save – they go into Hours & pay, 💸 Paid and the office list (Docs) with bank account and pay. Shown: people planned that day without hours in Data.',worked:'Worked h',save:'Save',other:'+ someone else…',none:'Nobody planned without Data hours on this day.',data:'in Data',del:'0 = remove',saved:'Hours saved',shift:'Shift'},
+ cs:{h:'✍ Hodiny zadané ručně',w:'Pro lidi, jejichž hodiny nejsou v Data. Zadejte odpracované hodiny (před −3 %) a stiskněte Uložit – přejdou do Hodiny a mzda, 💸 Zaplaceno a seznamu pro kancelář (Dokumenty) s účtem a mzdou. Zobrazeni: lidé naplánovaní ten den bez hodin v Data.',worked:'Odpracováno h',save:'Uložit',other:'+ někdo další…',none:'Ten den nikdo naplánovaný bez hodin v Data.',data:'v Data',del:'0 = smazat',saved:'Hodiny uloženy',shift:'Směna'},
+ uk:{h:'✍ Години вручну',w:'Для людей, чиїх годин немає в Data. Введіть відпрацьовані години (до −3 %) і натисніть Зберегти – вони підуть у Години й оплата, 💸 Оплачено та список для офісу (Документи) з рахунком і оплатою. Показано: люди, заплановані цього дня без годин у Data.',worked:'Відпрац. год',save:'Зберегти',other:'+ хтось інший…',none:'Цього дня немає запланованих без годин у Data.',data:'у Data',del:'0 = видалити',saved:'Години збережено',shift:'Зміна'}};
+function mnT(k){ var L=MN_TX[S.lang]||MN_TX.en; return L[k]||MN_TX.en[k]; }
+function mnGet(p,d){ return ((S.xm.manual||{})[p.th.toUpperCase()]||{})[d]||0; }
+function mnData(p,d){ return ((S.xm.hoursData||{})[p.th.toUpperCase()]||{})[d]||0; }
+function mnSave(row,d){ var p=(S.xm.people||[]).filter(function(x){ return x.row===row; })[0], el=document.getElementById('mn_'+row); if(!p||!el) return;
+  xmRun('saveXmasManual',[p.id,d,el.value,p.name],function(){ toast(mnT('saved')); }); }
+function mnCardHtml(d){ var X=S.xm; if(!X.hoursData) return '';
+  var add=S.xmMnAdd||{}, A=xmActive().filter(function(p){ return !(mnData(p,d)>0); });
+  var L=A.filter(function(p){ var c=xmCell(p,d); return (c&&c!=='-')||mnGet(p,d)>0||add[p.row+'|'+d]; }).sort(pByP);
+  var rest=A.filter(function(p){ return L.indexOf(p)<0; }).sort(pByP);
+  return '<div class="card"><div class="cardh"><div><h2>'+esc(mnT('h'))+' · '+esc(ofD(d))+'</h2><div class="muted" style="font-size:12px">'+esc(mnT('w'))+'</div></div></div>'+
+    (L.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th>'+esc(mnT('shift'))+'</th><th class="n">'+esc(mnT('worked'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th><th></th></tr>'+
+      L.map(function(p){ var m=mnGet(p,d), pd=Math.round(m*0.97*100)/100, c=xmCell(p,d);
+        return '<tr><td><b>'+esc(p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(p.th)+'</span>'+(p.acc?'':'<div style="color:#c62828;font-size:11px">🏦 '+esc(xmT('xdNoAcc'))+'</div>')+'</td><td>'+esc(c?String(c).replace(/_(komp|exp)$/i,''):'–')+'</td>'+
+          '<td class="n"><input id="mn_'+p.row+'" type="number" min="0" max="16" step="0.25" value="'+(m||'')+'" placeholder="0" style="width:80px;text-align:right" onkeydown="if(event.key===\'Enter\')mnSave('+p.row+',\''+d+'\')"></td>'+
+          '<td class="n">'+(m?xmF(pd):'–')+'</td><td class="n"><b>'+(m?xmKc(Math.round(pd*X.rate)):'–')+'</b></td>'+
+          '<td><button class="btn dark" style="min-height:30px;padding:4px 12px;font-size:12px"'+(S.xmBusy?' disabled':'')+' onclick="mnSave('+p.row+',\''+d+'\')">'+esc(mnT('save'))+'</button></td></tr>'; }).join('')+'</table></div>'
+      :'<div class="muted" style="padding:6px 16px 10px">'+esc(mnT('none'))+'</div>')+
+    (rest.length?'<div style="padding:10px 16px 14px"><select onchange="if(this.value){ S.xmMnAdd=S.xmMnAdd||{}; S.xmMnAdd[this.value+\'|'+d+'\']=1; render(); }"><option value="">'+esc(mnT('other'))+'</option>'+rest.map(function(p){ return '<option value="'+p.row+'">'+esc(p.name)+' · '+esc(p.th)+'</option>'; }).join('')+'</select> <span class="muted" style="font-size:12px">'+esc(mnT('del'))+'</span></div>':'')+'</div>'; }
 function xmHoursHtml(){
   var X=S.xm, d=S.xmHD||xmDefDay(); S.xmHD=d; var R=xmDayRows(d), tp=0, tb=0, tk=0;
   R.forEach(function(r){ tb+=r.b; tp+=r.paid; tk+=r.pay; });
@@ -2711,7 +2733,7 @@ function xmHoursHtml(){
     '<label style="display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('rate'))+' <input type="number" value="'+X.rate+'" min="1" style="width:80px" onchange="xmRun(\'setXmasRate\',[this.value])"></label></div>'+
     '<div class="muted" style="font-size:12px;padding:0 16px 8px">'+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–')+'</div>'+
     (R.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th class="n">'+esc(xmT('worked'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th></tr>'+
-      R.map(function(r){ return '<tr><td><b>'+esc(r.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(r.p.th)+'</span></td><td class="n">'+xmF(r.b)+'</td><td class="n">'+xmF(r.paid)+'</td><td class="n"><b>'+xmKc(r.pay)+'</b></td></tr>'; }).join('')+
+      R.map(function(r){ return '<tr><td><b>'+esc(r.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(r.p.th)+'</span>'+(mnGet(r.p,d)>0&&!(mnData(r.p,d)>0)?' <span title="'+esc(mnT('h'))+'">✍</span>':'')+'</td><td class="n">'+xmF(r.b)+'</td><td class="n">'+xmF(r.paid)+'</td><td class="n"><b>'+xmKc(r.pay)+'</b></td></tr>'; }).join('')+
       '<tr style="font-weight:700;background:var(--soft)"><td>'+esc(xmT('total'))+' · '+R.length+' '+esc(xmT('people'))+'</td><td class="n">'+xmF(tb)+'</td><td class="n">'+xmF(tp)+'</td><td class="n">'+xmKc(tk)+'</td></tr></table></div>'
       :'<div class="muted" style="padding:6px 16px 14px">'+esc(xmT('noHours'))+'</div>')+
     '<div style="padding:12px 16px;border-top:1px solid var(--line)"><button class="btn dark"'+(R.length?'':' disabled')+' onclick="fxCopy(S.xmDayTxt)">'+esc(xmT('copy'))+'</button></div></div>';
@@ -2721,7 +2743,7 @@ function xmHoursHtml(){
     (P.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th class="n">'+esc(xmT('days'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th></tr>'+
       P.map(function(x){ return '<tr><td><b>'+esc(x.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(x.p.th)+'</span></td><td class="n">'+x.T.days+'</td><td class="n">'+xmF(x.T.paid)+'</td><td class="n"><b>'+xmKc(x.T.pay)+'</b></td></tr>'; }).join('')+
       '<tr style="font-weight:700;background:var(--soft)"><td colspan="2">'+esc(xmT('total'))+'</td><td class="n">'+xmF(wp)+'</td><td class="n">'+xmKc(wk)+'</td></tr></table></div>':'<div class="muted" style="padding:6px 16px 14px">'+esc(xmT('noHours'))+'</div>')+'</div>';
-  return day+whole;
+  return mnCardHtml(d)+day+whole;
 }
 /* Home: banner card with yesterday's numbers */
 function xmHomeHtml(){

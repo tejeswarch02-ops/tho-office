@@ -2285,7 +2285,7 @@ function xmDefDay(){ var X=S.xm, y=xmIsoAdd(ofToday(),-1), d=X.lastData&&X.lastD
 /* ---- page ---- */
 function xmHtml(){
   var X=S.xm, tab=S.xmTab=S.xmTab||'people';
-  var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?X.rate:190))+'</p></div>';
+  var h='<main><div><h1>🎄 '+esc(xmT('xm'))+'</h1><p class="lead">'+esc(xmT('xmLead').replace('{r}',X?xmRateOn(ofToday()):190))+'</p></div>';
   if(!X) return h+'<div class="card soon">'+t('loading')+'</div></main>';
   h+=xmDppBanner();
   h+='<div class="chips" style="margin:0 0 16px">'+[['people','👥 '+xmT('tPeople')],['plan','📅 '+xmT('tPlan')],['docs','📄 '+xmT('tDocs')],['hours','⏱ '+xmT('tHours')],['paid','💸 '+xpT('tab')]].map(function(x){
@@ -2296,7 +2296,10 @@ function xmHtml(){
   if(tab==='paid') return h+xpHtml()+'</main>';
   return h+xmPeopleHtml()+'</main>';
 }
-function xmTotals(p){ var X=S.xm, paid=0, pay=0, n=0; X.days.forEach(function(d){ var v=xmBill(p,d); if(v>0){ var pd=Math.round(v*0.97*100)/100; paid+=pd; pay+=Math.round(pd*X.rate); n++; } }); return {days:n,paid:paid,pay:pay}; }
+function xmRateOn(iso){ var X=S.xm||{}, L=X.rates||[], r=X.rate||190; if(L.length){ r=L[0].rate; L.forEach(function(x){ if(x.from<=iso) r=Number(x.rate); }); } return r; }
+function xmRateTxt(a,b){ var A=[]; (S.xm.days||[]).forEach(function(d){ if(d>=a&&d<=b){ var r=xmRateOn(d); if(A.indexOf(r)<0) A.push(r); } }); return (A.length?A:[xmRateOn(a)]).join(' / '); }
+function xmRatesLine(){ var L=(S.xm&&S.xm.rates)||[]; return L.map(function(x,i){ var nx=L[i+1]; return x.rate+' Kč/h '+(nx?xmDM(x.from)+' – '+xmDM(xmIsoAdd(nx.from,-1)):(i?xmDM(x.from)+' →':'')); }).join(' · '); }
+function xmTotals(p){ var X=S.xm, paid=0, pay=0, n=0; X.days.forEach(function(d){ var v=xmBill(p,d); if(v>0){ var pd=Math.round(v*0.97*100)/100; paid+=pd; pay+=Math.round(pd*xmRateOn(d)); n++; } }); return {days:n,paid:paid,pay:pay}; }
 function xmPeopleHtml(){
   var X=S.xm, P=X.people.slice().sort(pByP), E=S.xmEdit;
   var form='<div class="card"><div class="cardh"><h2>'+(E&&E.row?'✏️ '+esc(xmT('edit'))+' – '+esc(E.name):'➕ '+esc(xmT('add')))+'</h2></div><form class="f" onsubmit="return false">'+
@@ -2431,13 +2434,13 @@ function xmShoesFirstOpen(p){ var X=S.xm; for(var i=0;i<X.days.length;i++){ var 
 function xmShoesDueIn(p,a,b){ var due=xmShoesDue(p); if(!due) return 0; var f=xmShoesFirstOpen(p); return f&&f>=a&&f<=b?due:0; }
 function xmShoesLine(p,kc,a,b){ var d=xmShoesDueIn(p,a,b); return d? ' – '+xmKc(kc)+' Kč − 👟 '+shT('line')+' '+xmKc(d)+' Kč = '+xmKc(kc-d)+' Kč' : ' – '+xmKc(kc)+' Kč'; }
 function xmOfficeDoc(iso,iso2){ if(iso2&&iso2>iso) return xmOfficeRange(iso,iso2); var R=xmDayRows(iso), tp=0, L=[];
-  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
+  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+iso.split('-').reverse().join('.'),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+xmRateOn(iso)+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
   var tk=0; R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay-xmShoesDueIn(r.p,iso,iso); L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h'+xmShoesLine(r.p,r.pay,iso,iso)}); });
   if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
   return L; }
 function xmOfficeRange(a,b){ var R=xmRangeRows(a,b), tp=0, tk=0, L=[], f=function(x){ return x.split('-').reverse().join('.'); };
-  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+f(a).slice(0,6)+' – '+f(b),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+S.xm.rate+' Kč/h)'}); L.push({t:''});
+  L.push({t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours')+' '+f(a).slice(0,6)+' – '+f(b),h:'HEADING1'}); L.push({t:'('+xmT('xdAfter')+', '+xmRateTxt(a,b)+' Kč/h)'}); L.push({t:''});
   if(!R.length) L.push({t:xmT('xdNone')});
   R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay-xmShoesDueIn(r.p,a,b); L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+r.days+' '+xmRgT(r.days)+' – '+xmF(r.paid)+' h'+xmShoesLine(r.p,r.pay,a,b)}); });
   if(R.length){ L.push({t:''}); L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1}); }
@@ -2501,7 +2504,7 @@ function xmDppBanner(){ var D=xmDpp(); if(!D.todo.length&&!D.near.length) return
   if(D.near.length) h+='<div class="card" style="border-left:6px solid #e0a800;padding:10px 16px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b style="color:#9a7400">● '+esc(xmT('dpBanN'))+':</b> '+esc(D.near.map(function(x){ return x.p.name+' ('+xmKc(x.T.pay)+' Kč)'; }).join(', '))+'</span><button class="btn" style="margin-left:auto;min-height:30px;padding:4px 10px;font-size:12px" onclick="fxCopy(S.xmBanNear)">📋 '+esc(xmT('copy'))+'</button></div>';
   return h; }
 function xmDppCard(){ var D=xmDpp(), list=D.todo;
-  var L=[{t:'🎄 '+xmT('xdTitle')+' – '+xmT('dpHead'),h:'HEADING1'},{t:'(9.12.2026 – 9.1.2027, '+S.xm.rate+' Kč/h, −3 %)'},{t:''}];
+  var L=[{t:'🎄 '+xmT('xdTitle')+' – '+xmT('dpHead'),h:'HEADING1'},{t:'(9.12.2026 – 9.1.2027, '+xmRatesLine()+', −3 %)'},{t:''}];
   var told=D.over.filter(function(x){ return x.p.dppSent; }), ln=function(x,i){ return (i+1)+'. '+x.p.name+' TH '+String(x.p.th).replace(/^TH_/i,'')+' – '+xmF(x.T.paid)+' h – '+xmT('dpTot')+' '+xmKc(x.T.pay)+' Kč'; };
   if(!D.over.length) L.push({t:xmT('dpNone')});
   list.forEach(function(x,i){ L.push({t:ln(x,i)}); });
@@ -2566,7 +2569,7 @@ var XP_TX={en:{tab:'Paid',lead:'Each worked day shows the pay (hours −3 % × r
  cs:{tab:'Vyplaceno',lead:'U každého odpracovaného dne je částka (hodiny −3 % × sazba). Klepnutím den označíte jako vyplacený ✓. Klepnutím na zelený den změníte skutečně vyplacenou částku nebo zrušíte.',toPay:'K výplatě',paid:'Vyplaceno',all:'✓ Vyplatit vše',allQ:'Označit všechny nevyplacené dny – {n} jako vyplacené ({k} Kč)?',none:'Zatím žádný vánoční pracovník nemá hodiny.',sum:'Celkem',chg:'Hodiny se změnily po označení – vyplaceno {a} Kč, nyní {b} Kč.',paidOn:'vyplaceno',onlyAll:'Jen k výplatě',people:'lidí',so:'Zatím vyplaceno',upto:'✓ Vyplatit vše do',dpaid:'vyplacených dnů',amt:'Skutečně vyplaceno (Kč)',undo:'Nevyplaceno',now:'teď z Dat'},
  uk:{tab:'Виплачено',lead:'Для кожного відпрацьованого дня показана сума (години −3 % × ставка). Натисніть на день, щоб позначити виплату ✓. Натисніть на зелений день, щоб змінити фактичну суму або скасувати.',toPay:'До виплати',paid:'Виплачено',all:'✓ Виплатити все',allQ:'Позначити всі невиплачені дні – {n} як виплачені ({k} Kč)?',none:'Поки що жоден різдвяний працівник не має годин.',sum:'Разом',chg:'Години змінилися після позначки – виплачено {a} Kč, зараз {b} Kč.',paidOn:'виплачено',onlyAll:'Лише до виплати',people:'людей',so:'Виплачено загалом',upto:'✓ Виплатити все до',dpaid:'виплачених днів',amt:'Фактично виплачено (Kč)',undo:'Не виплачено',now:'зараз з Даних'}};
 function xpT(k){ var L=XP_TX[S.lang]||XP_TX.en; return L[k]||XP_TX.en[k]; }
-function xpDay(p,d){ var b=xmBill(p,d); if(!(b>0)) return null; var h=Math.round(b*0.97*100)/100; return {h:h,kc:Math.round(h*S.xm.rate)}; }
+function xpDay(p,d){ var b=xmBill(p,d); if(!(b>0)) return null; var h=Math.round(b*0.97*100)/100; return {h:h,kc:Math.round(h*xmRateOn(d))}; }
 function xpMark(p,d){ return ((S.xm.paid||{})[p.th.toUpperCase()]||{})[d]||null; }
 function xpRow(p){ var X=S.xm, tp=0, pd=0, open=[];
   X.days.forEach(function(d){ var v=xpDay(p,d), m=xpMark(p,d); if(m) pd+=m.kc; else if(v){ tp+=v.kc; open.push({th:p.th,d:d,h:v.h,kc:v.kc}); } });
@@ -2697,15 +2700,17 @@ function spCardHtml(){ var d=S.shifts; if(!d) return ''; var L=d.special||[], wd
     (L.length?'<div class="scroll"><table><tr><th>'+esc(spT('date'))+'</th><th>'+esc(spT('shift'))+'</th><th>'+esc(spT('from'))+' – '+esc(spT('to'))+'</th><th>'+esc(spT('note'))+'</th><th></th></tr>'+rows+'</table></div>':'<div class="muted" style="padding:0 16px 14px">'+esc(spT('none'))+'</div>')+'</div>'; }
 var sp_shifts=shiftsHtml; shiftsHtml=function(){ var h=sp_shifts(), c=spCardHtml(); if(!c) return h; var i=h.lastIndexOf('</main>'); return i<0?h+c:h.slice(0,i)+c+h.slice(i); };
 /* hours & pay */
-function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*S.xm.rate)}; }).filter(Boolean).sort(pByPP); }
+function xmDayRows(iso){ return (S.xm.people||[]).map(function(p){ var b=xmBill(p,iso); if(!(b>0)) return null; var pd=Math.round(b*0.97*100)/100; return {p:p,b:b,paid:pd,pay:Math.round(pd*xmRateOn(iso))}; }).filter(Boolean).sort(pByPP); }
 function xmDayText(iso){ var R=xmDayRows(iso), X=S.xm, tp=0, tk=0;
-  var L=['🎄 '+xmT('xm')+' – '+iso.split('-').reverse().join('.')+' (−3 %, '+X.rate+' Kč/h)'];
+  var L=['🎄 '+xmT('xm')+' – '+iso.split('-').reverse().join('.')+' (−3 %, '+xmRateOn(iso)+' Kč/h)'];
   R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay; L.push((i+1)+'. '+r.p.name+' TH '+String(r.p.th).replace(/^TH_/,'')+' – '+xmF(r.paid)+' h – '+xmKc(r.pay)+' Kč'); });
   L.push(xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč'); return L.join('\n'); }
 /* 18.12.2026: ✍ hours typed by hand – people whose hours are not in Data (e.g. new Exp people); −3 % and pay like the rest */
 var MN_TX={en:{h:'✍ Hours typed by hand',w:'For people whose hours are not in Data. Type the hours they worked (before −3 %) and press Save – they go into Hours & pay, 💸 Paid and the office list (Docs) with bank account and pay. Shown: people planned that day without hours in Data.',worked:'Worked h',save:'Save',other:'+ someone else…',none:'Nobody planned without Data hours on this day.',data:'in Data',del:'0 = remove',saved:'Hours saved',shift:'Shift'},
  cs:{h:'✍ Hodiny zadané ručně',w:'Pro lidi, jejichž hodiny nejsou v Data. Zadejte odpracované hodiny (před −3 %) a stiskněte Uložit – přejdou do Hodiny a mzda, 💸 Zaplaceno a seznamu pro kancelář (Dokumenty) s účtem a mzdou. Zobrazeni: lidé naplánovaní ten den bez hodin v Data.',worked:'Odpracováno h',save:'Uložit',other:'+ někdo další…',none:'Ten den nikdo naplánovaný bez hodin v Data.',data:'v Data',del:'0 = smazat',saved:'Hodiny uloženy',shift:'Směna'},
  uk:{h:'✍ Години вручну',w:'Для людей, чиїх годин немає в Data. Введіть відпрацьовані години (до −3 %) і натисніть Зберегти – вони підуть у Години й оплата, 💸 Оплачено та список для офісу (Документи) з рахунком і оплатою. Показано: люди, заплановані цього дня без годин у Data.',worked:'Відпрац. год',save:'Зберегти',other:'+ хтось інший…',none:'Цього дня немає запланованих без годин у Data.',data:'у Data',del:'0 = видалити',saved:'Години збережено',shift:'Зміна'}};
+(function(){ var A={en:'Pay {r} Kč/h from {d} on? Days before keep their rate.',cs:'Sazba {r} Kč/h od {d}? Dny předtím si nechají svou sazbu.',uk:'Ставка {r} Kč/год з {d}? Дні до цього зберігають свою ставку.'};
+  Object.keys(A).forEach(function(k){ XM_TX[k]=XM_TX[k]||{}; XM_TX[k].rateQ=A[k]; }); })();
 function mnT(k){ var L=MN_TX[S.lang]||MN_TX.en; return L[k]||MN_TX.en[k]; }
 function mnGet(p,d){ return ((S.xm.manual||{})[p.th.toUpperCase()]||{})[d]||0; }
 function mnData(p,d){ return ((S.xm.hoursData||{})[p.th.toUpperCase()]||{})[d]||0; }
@@ -2720,7 +2725,7 @@ function mnCardHtml(d){ var X=S.xm; if(!X.hoursData) return '';
       L.map(function(p){ var m=mnGet(p,d), pd=Math.round(m*0.97*100)/100, c=xmCell(p,d);
         return '<tr><td><b>'+esc(p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(p.th)+'</span>'+(p.acc?'':'<div style="color:#c62828;font-size:11px">🏦 '+esc(xmT('xdNoAcc'))+'</div>')+'</td><td>'+esc(c?String(c).replace(/_(komp|exp)$/i,''):'–')+'</td>'+
           '<td class="n"><input id="mn_'+p.row+'" type="number" min="0" max="16" step="0.25" value="'+(m||'')+'" placeholder="0" style="width:80px;text-align:right" onkeydown="if(event.key===\'Enter\')mnSave('+p.row+',\''+d+'\')"></td>'+
-          '<td class="n">'+(m?xmF(pd):'–')+'</td><td class="n"><b>'+(m?xmKc(Math.round(pd*X.rate)):'–')+'</b></td>'+
+          '<td class="n">'+(m?xmF(pd):'–')+'</td><td class="n"><b>'+(m?xmKc(Math.round(pd*xmRateOn(d))):'–')+'</b></td>'+
           '<td><button class="btn dark" style="min-height:30px;padding:4px 12px;font-size:12px"'+(S.xmBusy?' disabled':'')+' onclick="mnSave('+p.row+',\''+d+'\')">'+esc(mnT('save'))+'</button></td></tr>'; }).join('')+'</table></div>'
       :'<div class="muted" style="padding:6px 16px 10px">'+esc(mnT('none'))+'</div>')+
     (rest.length?'<div style="padding:10px 16px 14px"><select onchange="if(this.value){ S.xmMnAdd=S.xmMnAdd||{}; S.xmMnAdd[this.value+\'|'+d+'\']=1; render(); }"><option value="">'+esc(mnT('other'))+'</option>'+rest.map(function(p){ return '<option value="'+p.row+'">'+esc(p.name)+' · '+esc(p.th)+'</option>'; }).join('')+'</select> <span class="muted" style="font-size:12px">'+esc(mnT('del'))+'</span></div>':'')+'</div>'; }
@@ -2730,7 +2735,8 @@ function xmHoursHtml(){
   S.xmDayTxt=xmDayText(d);
   var day='<div class="card"><div class="cardh" style="flex-wrap:wrap"><h2>⏱ '+esc(xmT('tHours'))+'</h2>'+
     '<label style="margin-left:auto;display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('date'))+' <input type="date" value="'+d+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmHD=this.value;render()"></label>'+
-    '<label style="display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('rate'))+' <input type="number" value="'+X.rate+'" min="1" style="width:80px" onchange="xmRun(\'setXmasRate\',[this.value])"></label></div>'+
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px">'+esc(xmT('rate'))+' <input type="number" value="'+xmRateOn(d)+'" min="1" style="width:80px" onchange="if(confirm(xmT(\'rateQ\').replace(\'{r}\',this.value).replace(\'{d}\',ofD(S.xmHD)))) xmRun(\'setXmasRate\',[this.value,S.xmHD]); else render();"></label></div>'+
+    '<div class="muted" style="font-size:12px;padding:0 16px 4px">💰 '+esc(xmRatesLine())+'</div>'+
     '<div class="muted" style="font-size:12px;padding:0 16px 8px">'+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–')+'</div>'+
     (R.length?'<div class="scroll"><table><tr><th>'+t('name')+'</th><th class="n">'+esc(xmT('worked'))+'</th><th class="n">'+esc(xmT('paidH'))+'</th><th class="n">'+esc(xmT('pay'))+'</th></tr>'+
       R.map(function(r){ return '<tr><td><b>'+esc(r.p.name)+'</b> <span class="muted" style="font-size:11px">'+esc(r.p.th)+'</span>'+(mnGet(r.p,d)>0&&!(mnData(r.p,d)>0)?' <span title="'+esc(mnT('h'))+'">✍</span>':'')+'</td><td class="n">'+xmF(r.b)+'</td><td class="n">'+xmF(r.paid)+'</td><td class="n"><b>'+xmKc(r.pay)+'</b></td></tr>'; }).join('')+

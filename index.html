@@ -2464,8 +2464,34 @@ function xmDocsHtml(){
     card('#34548A','📤 '+esc(xmT('xdSched')),esc(xmT('xdSchedW')),date(sd,'xmSD')+langs,SL,'S.xmSchedTxt',false,tgBtn('xmas'))+
     p1Card('xm',xmSchedDoc(sd,'en'),xmSchedDoc(sd,'uk'))+
     card('#1f6f43','🏢 '+esc(xmT('xdOff')),esc(xmT('xdOffW'))+' · '+esc(xmT('lastData'))+' '+esc(ofD(X.lastData)||'–'),'<span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="date" value="'+od+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmOD=this.value;if(S.xmOD2&&S.xmOD2<this.value)S.xmOD2=null;render()"><span>–</span><input type="date" value="'+od2+'" min="'+od+'" max="'+X.to+'" onchange="S.xmOD2=this.value;render()"></span>',OL,'S.xmOffTxt',!xmRangeRows(od,od2).length)+
+    xmSplitCard()+
     xmAccCard()+xmDppCard()+'</div>';
 }
+/* 18.12.2026: 📤 office list split – daily pay (✍ hours typed by hand, today) + next-day pay (hours from Data, yesterday) */
+var SP2_TX={en:{t:'Office list – daily + next-day pay',w:'Daily pay = hours typed by hand (✍) for the chosen day. Next-day pay = hours from Data for the day before.',daily:'Daily pay',next:'Next-day pay',day:'Day',none:'(nobody)',all:'Copy all',cd:'Copy daily',cn:'Copy next-day',grand:'Together'},
+ cs:{t:'Seznam pro kancelář – denní + další den',w:'Denní výplata = ručně zadané hodiny (✍) za zvolený den. Výplata další den = hodiny z Data za předchozí den.',daily:'Denní výplata',next:'Výplata další den',day:'Den',none:'(nikdo)',all:'Kopírovat vše',cd:'Kopírovat denní',cn:'Kopírovat další den',grand:'Celkem'},
+ uk:{t:'Список для офісу – щоденна + наступного дня',w:'Щоденна оплата = години вручну (✍) за вибраний день. Оплата наступного дня = години з Data за попередній день.',daily:'Щоденна оплата',next:'Оплата наступного дня',day:'День',none:'(нікого)',all:'Копіювати все',cd:'Копіювати щоденну',cn:'Копіювати наступного дня',grand:'Разом'}};
+function sp2T(k){ var L=SP2_TX[S.lang]||SP2_TX.en; return L[k]||SP2_TX.en[k]; }
+function xmSplitPart(iso,manual){ var tp=0, tk=0, L=[], f=iso.split('-').reverse().join('.');
+  var R=xmDayRows(iso).filter(function(r){ var m=mnGet(r.p,iso)>0&&!(mnData(r.p,iso)>0); return manual?m:!m; });
+  L.push({t:(manual?'✍ '+sp2T('daily'):'📊 '+sp2T('next'))+' – '+f+' ('+xmT('xdAfter')+', '+xmRateOn(iso)+' Kč/h)',h:'HEADING2'});
+  if(!R.length) L.push({t:sp2T('none')});
+  R.forEach(function(r,i){ tp+=r.paid; tk+=r.pay-xmShoesDueIn(r.p,iso,iso); L.push({t:(i+1)+'. '+r.p.name+' – '+(r.p.acc||xmT('xdNoAcc'))+' – '+xmF(r.paid)+' h'+xmShoesLine(r.p,r.pay,iso,iso)}); });
+  if(R.length) L.push({t:xmT('total')+': '+R.length+' '+xmT('people')+' – '+xmF(tp)+' h – '+xmKc(tk)+' Kč',b:1});
+  return {L:L,n:R.length,h:tp,k:tk}; }
+function xmSplitCard(){ var X=S.xm, d=S.xmSPD=xmClamp(S.xmSPD||ofToday()), y=xmIsoAdd(d,-1);
+  var A=xmSplitPart(d,true), B=y>=X.from?xmSplitPart(y,false):{L:[],n:0,h:0,k:0};
+  var head=[{t:'🎄 '+xmT('xdTitle')+' – '+xmT('xdHours'),h:'HEADING1'},{t:''}];
+  var L=head.concat(A.L,[{t:''}],B.L);
+  if(A.n&&B.n) L=L.concat([{t:''},{t:sp2T('grand')+': '+(A.n+B.n)+' '+xmT('people')+' – '+xmF(A.h+B.h)+' h – '+xmKc(A.k+B.k)+' Kč',b:1}]);
+  var tx=function(Z){ return Z.map(function(l){ return l.t; }).join('\n'); };
+  S.xmSpAll=tx(L); S.xmSpA=tx(head.concat(A.L)); S.xmSpB=tx(head.concat(B.L));
+  return '<div class="card"><div style="padding:12px 16px;color:#fff;background:#7a4d12;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">💶 '+esc(sp2T('t'))+'</b>'+
+    '<label style="margin-left:auto;display:flex;gap:6px;align-items:center;font-size:13px">'+esc(sp2T('day'))+' <input type="date" value="'+d+'" min="'+X.from+'" max="'+X.to+'" onchange="S.xmSPD=this.value;render()"></label></div>'+
+    '<div class="muted" style="font-size:12px;padding:8px 16px;border-bottom:1px solid var(--line)">'+esc(sp2T('w'))+'</div>'+
+    '<div style="padding:14px 16px;max-height:460px;overflow:auto;font-size:14px;line-height:1.45">'+xmDocBody(L)+'</div>'+
+    '<div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button class="btn dark"'+(A.n||B.n?'':' disabled')+' onclick="fxCopy(S.xmSpAll)">'+esc(sp2T('all'))+'</button>'+
+    '<button class="btn"'+(A.n?'':' disabled')+' onclick="fxCopy(S.xmSpA)">✍ '+esc(sp2T('cd'))+'</button><button class="btn"'+(B.n?'':' disabled')+' onclick="fxCopy(S.xmSpB)">📊 '+esc(sp2T('cn'))+'</button></div></div>'; }
 /* 10.12.2026: 🏦 bank accounts of the Christmas workers for the office */
 (function(){ var A={en:{xaTitle:'Bank accounts for the office',xaW:'Christmas workers whose account was not sent to the office yet. Copy, send, then press "Mark as sent".',xaHead:'bank accounts',xaNew:'new',xaAll:'all',xaMark:'Mark as sent',xaSent:'sent',xaNone:'(nothing new to send)',xaMiss:'No account yet',xaAcc:'account',xaShowAll:'Show all',xaShowNew:'Only not sent',xaDone:'Marked as sent'},
   cs:{xaTitle:'Bankovní účty pro kancelář',xaW:'Vánoční brigádníci, jejichž účet ještě nebyl poslán do kanceláře. Zkopírujte, pošlete a stiskněte „Označit jako odesláno“.',xaHead:'bankovní účty',xaNew:'nové',xaAll:'všechny',xaMark:'Označit jako odesláno',xaSent:'odesláno',xaNone:'(nic nového k odeslání)',xaMiss:'Zatím bez účtu',xaAcc:'účet',xaShowAll:'Zobrazit vše',xaShowNew:'Jen neodeslané',xaDone:'Označeno jako odesláno'},
